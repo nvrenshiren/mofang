@@ -1,314 +1,157 @@
 <div align="center">
 
-# 🧊 Cubelab · 魔方实验室
+# Cubelab · 魔方实验室
 
-**浏览器里的 WCA 记谱法练习场 · 速拧计时器 · 多阶魔方模拟器**
-
-支持 2×2 ~ 7×7 全系列 NxN 立方体 · WCA 标准打乱 · CFOP / Roux / ZZ 友好键位 · 挑战模式含 15s 观察期 + Ao5/Ao12
+用鼠标、触屏或键盘练习二至七阶魔方，执行转动公式，记录计时成绩。
 
 [![CI](https://github.com/nvrenshiren/mofang/actions/workflows/ci.yml/badge.svg)](https://github.com/nvrenshiren/mofang/actions/workflows/ci.yml)
-[![Vite](https://img.shields.io/badge/Vite-7.x-646CFF?logo=vite&logoColor=white)](https://vitejs.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Three.js](https://img.shields.io/badge/Three.js-r170-000000?logo=three.js&logoColor=white)](https://threejs.org)
-[![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-[![Tests](https://img.shields.io/badge/tests-271%20passing-success)](#测试)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](#许可)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 **中文** · [English](./README.en.md)
 
 </div>
 
 <p align="center">
-  <img src="./screenshot.jpg" alt="Cubelab 初次打开界面 — 3x3 训练模式" width="900">
+  <img src="./screenshot.jpg" alt="三阶训练模式，左侧是魔方和操作记录，右侧是转动面板和公式输入框" width="900">
 </p>
 
----
+## 快速开始
 
-## ✨ 核心特性
+使用支持 **WebGL 2** 的浏览器。开发环境使用 npm。根据锁文件中的 Vite 版本，Node.js 可选 20.19.0 起的 20.x，或 22.12.0 及以上版本。
 
-- 🎲 **6 种 WCA 立方体**:2×2 / 3×3 / 4×4 / 5×5 / 6×6 / 7×7
-- 🎨 **暗室专业风 3D 渲染**:Three.js r170 倒角 cubie + 凸起贴纸 + 聚光灯氛围 + 反向 PiP 辅助
-- ⌨️ **每谜独立键位**:按 WCA 规则 + 解法风格分级(2×2 仅 R/U/F;奇数 N 含 M/E/S 中层)
-- 📝 **WCA 公式解析**:支持 `R U R'`、`Rw`、`3Rw`、`(R U R' U')6`、行/块注释
-- 🔀 **WCA 标准打乱**:N=2/3/4/5/6/7 各按官方规则,4x4+ 含宽层 `Rw` `3Rw`
-- 🎯 **三种模式**
-  - **训练**:基准锁定 + 全套辅助 UI
-  - **自由**:可拖拽视角探索
-  - **挑战**:模拟实战(15s 观察 → 自动计时 → 求解检测 → 本地最佳/Ao5/Ao12)
-- 💾 **持久化**:挑战成绩、最近 100 局、用户偏好全部存 `localStorage`
-- 🔊 **音效系统**:Web Audio API 合成的咔哒声 / 完成铃声 / 倒计时 tick
-- 🧪 **可测试架构**:271 单元测试 + 8 端到端测试,domain 层零 DOM/Three 依赖
-
-## 🚀 快速开始
+在仓库根目录运行以下命令。
 
 ```bash
-# 依赖
-npm install            # 需要 Node ≥ 20.19
-
-# 开发
-npm run dev            # → http://localhost:5173
-
-# 构建
-npm run build          # tsc 类型检查 + vite 生产打包
-
-# 测试
-npm test               # 271 个 vitest 单元测试
-npm run test:watch     # 监听模式
-npm run test:e2e       # 12 个 playwright 端到端测试
+npm ci
+npm run dev
 ```
 
-## 🎮 使用指南
+打开终端显示的地址。默认地址为 [http://localhost:5173](http://localhost:5173)，端口占用时 Vite 会另选端口。
 
-### 三种模式
+首次打开默认为三阶训练模式。试着将正面最右一列向上拖动，再点「撤销」。也可以在「公式输入」中粘贴 `(R U R' U')6`，点「执行公式」观看 24 步后魔方回到执行前的局面。
 
-| 模式 | 视角 | UI 辅助 | 操作约束 |
-|---|---|---|---|
-| **训练 Training** | 锁定 WCA 标准 | 全部显示 | 自由 (撤销/重做/重置/打乱) |
-| **自由 Free** | 鼠标拖拽 | 全部显示 | 同训练 |
-| **挑战 Challenge** | 锁定 | 隐藏辅助 + 隐藏题目 | 仅"开始/重新开始",无撤销 |
+## 练习模式
 
-### 键位(按谜题大小分级)
+| 模式 | 视角 | 操作 |
+| --- | --- | --- |
+| 训练模式 | 固定视角，初始白顶绿前 | 拖动、按键、转动面板和公式输入，支持撤销、重做、打乱、重置 |
+| 自由模式 | 拖动空白处环绕观察，滚轮或双指缩放 | 与训练模式相同。舞台获得焦点后可用方向键调整视角 |
+| 计时挑战 | 固定视角，暂时隐藏反向视角 | 计时开始后可拖动或按键转层。普通转动面板、公式输入、撤销、重做和重置不可用 |
 
-**共通**
+### 拖动与触屏
 
-| 键 | 作用 |
-|---|---|
-| `Shift + 键` | 反向 (prime, `'`) |
-| `Alt + 键` | 180° (`2`) |
-| `;` `[` `-` | 整体旋转 y / x / z |
-| `Ctrl + Z` / `Ctrl + Shift + Z` | 撤销 / 重做(挑战模式禁用) |
-| `Esc` | 重置魔方(挑战模式禁用) |
-| `Space` | 训练/自由:打乱;挑战:开始/重新开始 |
+- 沿色块所在行或列拖动。松手确认 90° 转动，短距离滑动或拖回起点可取消。奇数阶的正中层单独转动，其他内层连同靠近的外层一起转动。
+- 训练模式下从魔方轮廓外起滑可滚动页面。横屏宽度至少 560px、高度不超过 520px 时，左侧舞台保持可见，右侧可滚动查看工具和记录。
+- 点击舞台右下角的「专注模式」放大魔方。按 `Esc` 或点击「退出专注模式」保留当前局面。宽度不超过 760px、高度至少 560px 的竖屏可在专注模式下使用屏幕转动键。
+- 计时挑战仅在正式计时期间提供屏幕转动键。常规挑战面板在触摸为主的设备或宽度不超过 760px 的窗口中显示这些按键。可用层宽随阶数变化，所选层宽保持到再次切换。「逆时针」和「180°」只作用于下一次屏幕转动键。
 
-**面键**
+### 键盘
 
-| 谜题 | 转动键 |
-|---|---|
-| **2×2** | `r` `u` `f`(Ortega/CLL/EG 三面足够) |
-| **3×3 / 5×5 / 7×7**(奇数) | `r` `u` `f` `l` `d` `b` + `m` `e` `s`(M/E/S 中层) |
-| **4×4 / 6×6**(偶数) | `r` `u` `f` `l` `d` `b`(偶数无 dead-middle,M/E/S 不绑) |
+| 按键 | 作用 |
+| --- | --- |
+| `R` `U` `F` | 所有阶数的右面、顶面、前面 |
+| `L` `D` `B` | 三阶及以上的左面、底面、后面 |
+| `M` `E` `S` | 三、五、七阶的正中层 |
+| `;` `[` `-` | 分别绕 `y`、`x`、`z` 轴旋转整个魔方 |
+| `Shift` 或 `Alt` 加转动键 | 分别反转或转 180° |
+| 按住主键区的 `2` 或 `3` 再按面转键 | 四阶起可转双层，六阶起可转三层。可叠加 `Shift` 或 `Alt` |
+| `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` | 撤销 / 重做 / 重做，支持用 `Cmd` 替代 `Ctrl` |
+| `Ctrl+Enter` 或 `Cmd+Enter` | 在公式输入框中执行有效公式 |
+| `Space` | 训练和自由模式打乱。挑战准备或结束时开启新一局，观察时提前计时 |
+| `Esc` | 关闭弹窗或退出专注模式。普通训练和自由模式下重置魔方 |
 
-宽层 `Rw` / `3Rw` 通过 **WCA 按钮面板** 或公式输入触发(Shift/Alt 已被占用)。
+输入框、下拉框和弹窗优先处理按键。按钮获得焦点时，空格用于激活该按钮。二阶的实体键盘只绑定三个面，普通转动面板仍可操作六个面。直接按字母键 `r` 转动右面，公式中的小写 `r` 则表示双层转动。
 
-### 公式输入示例
+## 公式输入
 
-```
-R U R' U'                          # Sexy move
-(R U R' U')6                       # Sexy 重复 6 次 = 还原
-R U R' U' R' F R2 U' R' U' R U R' F'   # T-Perm
-Rw U2 Rw' U2 Rw U2 Rw'             # 4x4 中心交换 (含宽层)
-3Rw U2 3Rw' U' 3Rw U2 3Rw' U      # 5x5 三层宽
-```
+正对所转的面看，`R` 表示右面顺时针转 90°，`R'` 为逆时针，`R2` 为半圈。公式区分大小写，`r` 等同于 `Rw`。`Rw` 从右侧同时转两层，`3Rw` 同时转三层。`x`、`y`、`z` 表示整体旋转。
 
-支持 `//` 行注释、`/* */` 块注释、逗号分隔。
+下列各行可单独粘贴到对应阶数的公式框中。
 
-## 🧩 谜题与打乱矩阵
-
-| N | cubie 数 | 用面 | 打乱深度 | 步数 (WCA) |
-|---|---|---|---|---|
-| 2×2 | 8 | R U F | 单层 | 11 |
-| 3×3 | 26 | R L U D F B | 单层 | 20 |
-| 4×4 | 56 | R L U D F B | 单层 + Rw | 45 |
-| 5×5 | 98 | R L U D F B | 单层 + Rw | 60 |
-| 6×6 | 152 | R L U D F B | 单层 + Rw + 3Rw | 80 |
-| 7×7 | 218 | R L U D F B | 单层 + Rw + 3Rw | 100 |
-
-打乱共通约束:相邻不同面 + 不连续 3 步同轴。
-
-## 🏗 架构
-
-### 目录结构
-
-```
-src/
-├─ main.ts                         # 装配入口
-├─ app.css                         # Tailwind 4 + 设计令牌 (@theme)
-│
-├─ domain/                         # 纯逻辑 (零 DOM/Three 依赖, 全单元测试覆盖)
-│  ├─ puzzles/
-│  │  ├─ Puzzle.ts                 # Puzzle<S, M> 接口
-│  │  ├─ registry.ts               # 谜题工厂注册表
-│  │  └─ nxn/                      # NxN 立方体 (一份代码覆盖 6 个 N)
-│  │     ├─ NxNState.ts            # 26~218 cubie 的位置 + 朝向
-│  │     ├─ NxNMoves.ts            # R/L/U/D/F/B + M/E/S + 宽层 + x/y/z
-│  │     ├─ NxNParser.ts           # WCA 公式解析 (分组/注释/wide 前缀)
-│  │     ├─ NxNScramble.ts         # 按 N 分级的 WCA 打乱
-│  │     └─ NxNCube.ts             # 装配 Puzzle 实现
-│  ├─ history/HistoryStack.ts      # 撤销/重做栈
-│  ├─ math/{Mat3,Vec3}.ts          # 整数矩阵代数
-│
-├─ render/                         # Three.js 渲染层
-│  ├─ Stage.ts                     # 场景/相机/灯光/双视口
-│  ├─ CubieMesh.ts                 # 倒角 cubie 工厂
-│  ├─ FreeOrbit.ts                 # 自由模式相机拖拽
-│  └─ puzzles/NxNCubeRenderer.ts   # 单 renderer 适配 N=2..7
-│
-├─ input/
-│  ├─ ActionBus.ts                 # 中心事件总线
-│  └─ Keyboard.ts                  # 键盘 → Action (Puzzle-aware keymap)
-│
-├─ store/
-│  ├─ AppStore.ts                  # 编排 puzzle + renderer + history
-│  └─ persistence.ts               # 用户偏好持久化
-│
-├─ challenge/                      # 挑战模式特性
-│  ├─ ChallengeController.ts       # 状态机 + 计时器叠层
-│  └─ Times.ts                     # 成绩持久化 + Ao5/Ao12 计算
-│
-├─ audio/Sfx.ts                    # Web Audio 合成音效
-│
-└─ ui/                             # DOM 组件 (vanilla TS, 无框架)
-   ├─ TopBar.ts                    # 顶栏 + 模式切换 + puzzle 下拉
-   ├─ WcaPanel.ts                  # WCA 按钮浮窗
-   ├─ FormulaInput.ts              # 公式输入 + 实时校验
-   ├─ LogPanel.ts                  # 用户操作日志
-   ├─ ScramblePanel.ts             # 当前打乱题目
-   ├─ TimesPanel.ts                # 挑战成绩 (Best/Ao5/Ao12)
-   ├─ SettingsPanel.ts             # 设置浮窗
-   └─ MiniBackView.ts              # 反向相机 PiP 辅助
+```text
+R U R' U'        // 所有阶数，四步转动
+(R U R' U')6     // 所有阶数，回到执行前的局面
+M E S            // 三、五、七阶，分别转动三个中层
+Rw U2 Rw'        // 三阶及以上，双层转动
+3Rw U 3Rw'       // 四阶及以上，三层转动
 ```
 
-### 数据流
+- 公式可用空格、换行或逗号分隔，支持 `//` 行注释和 `/* … */` 块注释。每组可重复 1 至 999 次，最多嵌套 32 层，展开后每条公式最多 4096 步。
+- 公式中的宽层深度须小于阶数。转动面板和键盘的宽层上限是阶数的一半向下取整，因此三阶可以输入 `Rw`，但没有双层按键。
+- 执行后可逐步撤销。清空「操作记录」只清除显示，保留撤销历史和本局解法。重置、重新打乱或换阶会清空当前历史。
 
-```
-键盘 / WCA 按钮 / 公式 / 程序           顶栏下拉
-        │                                  │
-        ▼                                  ▼
-   ActionBus.dispatch({type:'move', ...})  ActionBus({type:'puzzle-change'})
-        │                                  │
-        ▼                                  ▼
-                AppStore
-        ├── 当前 Puzzle 实例
-        ├── 当前 Renderer 实例
-        ├── HistoryStack (撤销栈)
-        ├── currentScramble[] (打乱题目, 不入历史)
-        └── mode (training/free/challenge)
-                │
-        ┌───────┼───────┬─────────────┐
-        ▼       ▼       ▼             ▼
-    Renderer  History  Scramble    Mode toggles
-    动画队列   栈更新    面板        显示/隐藏 UI
-        │
-        ▼
-    onMoveApplied → ChallengeController.notifyMoveApplied
-                        └─ 检测 isSolved → 停表 → 入 TimesStore
-```
+## 打乱规则
 
-### 核心抽象
+Cubelab 按阶数随机生成练习用的转动序列。相邻两步不能同面，连续三步不能同轴。下表列出项目的默认参数，仅用于日常练习。
 
-```ts
-interface Puzzle<State, Move> {
-  meta: PuzzleMeta
-  solved(): State
-  apply(s: State, m: Move): State
-  isSolved(s: State): boolean
-  inverseMove(m: Move): Move
-  parse(src: string): Move[]
-  safeParse(src: string): { ok: true; moves: Move[] } | { ok: false; error: string; index: number }
-  format(m: Move): string
-  formatMoves(moves: readonly Move[]): string
-  generateScramble(opts?: { length?: number; seed?: number }): Move[]
-  buttonGroups(): readonly ButtonGroup[]    // WCA 按钮面板内容
-  keymap(): readonly KeyBinding<Move>[]     // 键盘绑定
-}
+| 阶数 | 可见块数 | 可用面 | 每步可转层数 | 打乱步数 |
+| --- | ---: | --- | --- | ---: |
+| 2×2 | 8 | R U F | 1 | 11 |
+| 3×3 | 26 | R L U D F B | 1 | 20 |
+| 4×4 | 56 | R L U D F B | 1、2 | 45 |
+| 5×5 | 98 | R L U D F B | 1、2 | 60 |
+| 6×6 | 152 | R L U D F B | 1、2、3 | 80 |
+| 7×7 | 218 | R L U D F B | 1、2、3 | 100 |
 
-interface PuzzleRenderer<State, Move> {
-  mount(stage: Stage, initialState: State): void
-  unmount(): void
-  syncToState(state: State): void
-  enqueueMove(move: Move, durationMs: number): Promise<void>
-  clearQueue(): void
-  isBusy(): boolean
-  onMoveApplied?: (move: Move) => void
-}
-```
+每次打乱都从还原状态开始。前段批量应用，只播放最后 10 步的转动动画。系统开启「减少动态效果」时跳过转动动画。完整打乱序列独立于操作记录，可从「当前打乱」复制。计时挑战中要等还原后才显示该序列。
 
-任何新谜题只需实现这两个接口并注册到 `PUZZLES`,UI / 输入 / 历史栈 / 计时全部自动适配。
+## 计时与成绩
 
-## 🧪 测试
+1. 在「计时挑战」中选择阶数，点「开始挑战」。打乱结束后进入 **15 秒观察期**，此时不能转动。
+2. 倒计时结束自动开始计时，也可点「开始计时」提前结束观察。此时保留同一个打乱局面。
+3. 每步转动完成后检查六个面。首次达到每面同色时自动停表，取消尚未执行的步骤，并保存本局成绩。
+4. 计时中点「重新开始」需确认放弃本局。切换到其他模式会结束当前挑战，未完成的局不会记分。挑战准备或结束时可换阶。
+
+成绩按阶数分别统计，可手动标记 `+2` 或 `DNF`、删除单局或清空本阶成绩。`+2` 给该局加两秒，`DNF` 不参与最佳成绩评选。Ao5 和 Ao12 分别取最近 5 局和 12 局，去掉最快和最慢各一局后求平均。一个 `DNF` 作为最慢成绩剔除，出现两个及以上 `DNF` 或局数不足时，平均值显示为 `—`。
+
+### 本地保存
+
+- `cubelab.v1` 保存模式、阶数、静音、反向视角和主题偏好。主题默认跟随系统，可在「练习设置」中切换浅色、深色与跟随系统。
+- `cubelab.times.<puzzleId>.v1` 保存该阶最近 100 局的用时、开始时间、打乱、实际解法和罚时标记，例如 `cubelab.times.3x3.v1`。
+- 数据存放在当前浏览器的 `localStorage` 中。刷新后魔方从还原状态开始，进行中的计时、公式草稿和撤销栈不会恢复。清除站点数据会移除偏好与成绩。
+
+## 工程结构
+
+项目使用 React 19、严格模式 TypeScript、Vite 7、Tailwind CSS 4 和 Three.js。版本范围见 [package.json](package.json)，具体版本见 [package-lock.json](package-lock.json)。
+
+| 入口 | 职责 |
+| --- | --- |
+| [main.tsx](src/main.tsx) · [练习页](src/pages/practice/index.tsx) | 挂载应用，组织舞台、转动与公式面板、历史和成绩 |
+| [共享组件](src/components/) · [主题接入](design-system/README.md) | 设置、快捷键、Radix 弹窗和逐科主题映射 |
+| [输入](src/input/) · [动作总线](src/input/ActionBus.ts) | 将键盘、手势和界面动作交给应用处理 |
+| [StoreProvider](src/store/StoreProvider.tsx) · [会话](src/store/session.ts) · [AppStore](src/store/AppStore.ts) | 通过 `useSyncExternalStore` 订阅快照，管理状态、队列、历史、偏好和[音效](src/audio/Sfx.ts) |
+| [谜题接口](src/domain/puzzles/Puzzle.ts) · [领域逻辑](src/domain/) | 处理转动、解析、打乱、还原判断和历史栈，独立于 DOM 和 Three.js |
+| [渲染器接口](src/render/PuzzleRenderer.ts) · [舞台](src/render/Stage.ts) | 主视角和反向视角共用场景与 WebGL 上下文，按需绘制 |
+| [挑战控制器](src/challenge/ChallengeController.ts) · [成绩](src/challenge/Times.ts) | 控制观察、计时和完成状态，计算及保存成绩 |
+
+拖动时渲染器先预览转角，松手确认后才向 `ActionBus` 提交动作。公式通过一个动作提交，各步分别加入渲染队列和历史记录。渲染器完成转动时通知 `AppStore` 更新逻辑状态。会话据此检测挑战是否完成，并在完成时写入成绩。
+
+## 构建与预览
 
 ```bash
-npm test              # 单元 (vitest)
-npm run test:e2e      # 端到端 (playwright)
-npm run test:coverage # 覆盖率报告 (text + HTML, 输出到 coverage/)
+npm run build
+npm run preview
 ```
 
-**当前覆盖率** (271 单元测试):
+构建先运行 `tsc --noEmit`，再由 Vite 输出到 `dist/`。仅检查类型可运行 `npm run typecheck`。部署到子路径时需指定对应的 `base`，例如 `npm run build -- --base=/mofang/`。
 
-| 维度 | 比例 | 备注 |
-|---|---|---|
-| Lines | 51% | UI/render 大量未单测,靠 e2e 间接覆盖 |
-| Branches | 90% | 已覆盖的代码分支几乎齐全 |
-| Functions | 84% | |
-| Statements | 51% | 同 lines |
+## 测试
 
-`domain/` 层基本 90%+,`input/` `store/` `challenge/` 80%+,`ui/` `render/` 大多 0%(评审 #10,待补)。
+| 命令 | 用途 |
+| --- | --- |
+| `npm test` | 运行 Vitest 单元测试 |
+| `npm run test:watch` | 开发时监听变更 |
+| `npm run test:coverage` | 检查覆盖率门槛，并生成终端摘要和 `coverage/` 下的 HTML 报告 |
+| `npm run test:e2e` | 运行 Chromium 浏览器测试，首次运行前执行 `npx playwright install chromium` |
 
-| 类别 | 数量 | 覆盖 |
-|---|---|---|
-| Mat3 / Vec3 数学 | 7 | 整数矩阵代数 |
-| NxN 转动 + 周期 + Sexy + T-Perm + 中层 | 87 | 6 个 N × 多种 move |
-| NxN 打乱规则(per-N) | 19 | 2x2 限面 + 偶数无 dead-middle + 步数 |
-| NxN 键位分级 | 10 | 2x2 / 偶 / 奇 三档 |
-| Puzzle 合同测试 | 66 | 11 项 × 6 谜 |
-| 历史栈通用泛型 | 4 | 撤销/重做 |
-| Renderer 动画轴 / 角度回归 | 11 | M/E/S 等中层不会再 fallback Z 轴 |
-| Keyboard `handleKeyboardEvent` 纯函数 | 25 | 转动键 + 系统键 + 挑战屏蔽 + 守卫 |
-| ChallengeController 状态机 | 22 | 5 态转移 + 15s 倒计时 + 防双击 |
-| AppStore 编排 | 20 | 全部 7 个 Action 分支 + 切换 puzzle |
-| **单元小计** | **271** | |
-| E2E: 6 谜 × {渲染, 打乱, 重置} | 6 | |
-| E2E: 模式切换 mesh 无残留 | 1 | |
-| E2E: 键盘 R + Ctrl+Z 撤销 | 1 | |
-| **E2E 小计** | **8** | 1.7 分钟 |
+[Playwright](playwright.config.ts) 会启动或复用 `http://localhost:5188` 的开发服务器，仅在失败时保存截图到 `test-results/`。运行前请确认该端口未被其他项目占用。
 
-## 📜 设计哲学
+[CI](.github/workflows/ci.yml) 对指向 `master` 或 `main` 的推送和拉取请求运行单元测试与构建，也支持手动触发。覆盖率和浏览器测试需单独运行。只有推送到 `master` 并通过构建后，工作流才会按仓库名设置子路径，重新构建并部署到 GitHub Pages。
 
-- **Domain-Render-UI 严格分层**:domain 层完全 pure(零 DOM、零 Three.js),所有谜题逻辑可在 Node 跑测试
-- **Puzzle<State, Move> 接口**:谜题、渲染器、UI 全部泛型化,新增谜题不动核心
-- **WCA 规则原生支持**:打乱、记谱、键位都按 WCA 官方约定 + 实战习惯分级
-- **零运行时框架**:Vanilla TS + Tailwind,无 React/Vue/Svelte 框架税,bundle 135 KB gzip
+## 贡献与许可
 
-## 🛠 技术栈
+开发流程和谜题扩展见[贡献指南](CONTRIBUTING.md)。项目采用 [MIT 许可](LICENSE)。shadcn/ui 组件的许可和逐科主题来源分别见[组件许可](design-system/LICENSE.md)和[主题接入说明](design-system/README.md)。
 
-| 层 | 选型 | 版本 |
-|---|---|---|
-| 构建 | Vite | ^7.0 |
-| 语言 | TypeScript (strict + `verbatimModuleSyntax`) | ^5.6 |
-| 3D 渲染 | Three.js | ^0.170 |
-| 样式 | Tailwind CSS (`@theme` + CSS 变量) | ^4.0 |
-| 单元测试 | Vitest | ^2.1 |
-| 端到端 | Playwright | ^1.60 |
-| 音频 | Web Audio API | 原生 |
-| 持久化 | localStorage | 原生 |
-| 运行时 | Node | ≥ 20.19 |
+## 参考
 
-## 🤝 贡献
-
-欢迎 PR / Issue。建议流程:
-
-1. Fork + 创建特性分支
-2. 编写代码 + 补对应测试(`src/**/*.test.ts`)
-3. `npm test` + `npm run test:e2e` 全绿
-4. `npm run typecheck` 无错
-5. 提交 PR
-
-### 新增谜题清单
-
-1. 在 `src/domain/puzzles/<name>/` 实现 `Puzzle<S, M>`
-2. 在 `src/render/puzzles/` 实现对应 `PuzzleRenderer<S, M>`
-3. `registry.ts` 注册 entry
-4. `Puzzle.ts` 的 `PuzzleId` union 加入新 id
-5. 单元测试通过 Puzzle 合同测试自动覆盖
-6. E2E 加入新 puzzle ID
-
-## 📄 许可
-
-[MIT](./LICENSE) © Cubelab Contributors
-
-## 🙏 致谢
-
-- [Three.js](https://threejs.org) — 3D 渲染
-- [WCA Regulations](https://www.worldcubeassociation.org/regulations/) — 打乱与记谱标准
-- [Speedsolving.com Wiki](https://www.speedsolving.com/wiki/) — 各谜题解法资料
-- [csTimer](https://cstimer.net) — 计时器交互参考
+[Three.js](https://threejs.org) · [WCA 记谱规则](https://www.worldcubeassociation.org/regulations/) · [Speedsolving Wiki](https://www.speedsolving.com/wiki/) · [csTimer](https://cstimer.net)

@@ -1,139 +1,84 @@
-import { describe, it, expect } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { PUZZLES } from '../registry'
 import { createNxNCube } from './NxNCube'
-import type { NxNMove } from './NxNMoves'
 
-const m = (face: NxNMove['face'], depth = 1, amount: NxNMove['amount'] = 1): NxNMove => ({ face, depth, amount })
+const lengths = [11, 20, 45, 60, 80, 100]
 
-describe('NxN — solved 态 cubie 数量', () => {
-  it('2x2: 8 块', () => expect(createNxNCube(2).solved().cubies.length).toBe(8))
-  it('3x3: 26 块', () => expect(createNxNCube(3).solved().cubies.length).toBe(26))
-  it('4x4: 56 块', () => expect(createNxNCube(4).solved().cubies.length).toBe(56))
-  it('5x5: 98 块', () => expect(createNxNCube(5).solved().cubies.length).toBe(98))
-  it('6x6: 152 块', () => expect(createNxNCube(6).solved().cubies.length).toBe(152))
-  it('7x7: 218 块', () => expect(createNxNCube(7).solved().cubies.length).toBe(218))
+it('注册表覆盖二至七阶，各阶的默认打乱长度与面板一致', () => {
+  expect(PUZZLES.map(p => p.order)).toEqual([2, 3, 4, 5, 6, 7])
+  expect(PUZZLES.map(p => p.createPuzzle().meta.scrambleLength)).toEqual(lengths)
 })
 
-describe('NxN — 中层 M/E/S (仅奇数 N 有效)', () => {
-  for (const N of [3, 5, 7]) {
-    for (const f of ['M', 'E', 'S'] as const) {
-      it(`${N}x${N} ${f} 转 4 次回到 solved`, () => {
-        const p = createNxNCube(N)
-        let s = p.solved()
-        for (let i = 0; i < 4; i++) s = p.apply(s, m(f))
-        expect(p.isSolved(s)).toBe(true)
-      })
+it.each(PUZZLES)('$id 的打乱符合层宽、面和相邻转轴规则', ({ order }) => {
+  const puzzle = createNxNCube(order)
+  const moves = puzzle.generateScramble({ seed: 42 })
+  expect(moves).toHaveLength(lengths[order - 2]!)
+  const faces = moves.map(move => move.face).join('')
+  expect(faces).toMatch(order === 2 ? /^[RUF]+$/ : /^[RLUDFB]+$/)
+  expect(faces).not.toMatch(/(.)\1/)
+  expect(faces).not.toMatch(/[RL]{3}|[UD]{3}|[FB]{3}/)
+  const depths = Array.from({ length: Math.floor(order / 2) }, (_, i) => i + 1)
+  expect(new Set(moves.map(move => move.depth))).toEqual(new Set(depths))
+})
+
+it('同一打乱种子和步数可以复现局面', () => {
+  const cube = createNxNCube(4)
+  const options = { seed: 999, length: 12 }
+  const moves = cube.generateScramble(options)
+  expect(moves).toHaveLength(12)
+  expect(cube.generateScramble(options)).toEqual(moves)
+})
+
+it.each(PUZZLES)('$id 可见块数量正确，转层与整体旋转的作用范围不同', ({ order }) => {
+  const cube = createNxNCube(order)
+  const initial = cube.solved()
+  expect(initial.cubies).toHaveLength(order ** 3 - (order - 2) ** 3)
+  const turn = (formula: string) => cube.parse(formula).reduce(cube.apply, initial)
+  const moved = (formula: string) => turn(formula).cubies.filter(c =>
+    c.orientation.some((v, i) => v !== initial.cubies[c.id]!.orientation[i]),
+  ).length
+  expect(moved('R')).toBe(order ** 2)
+  if (order % 2) expect(moved('M')).toBe(4 * (order - 1))
+  if (order >= 4) expect(moved('Rw')).toBe(order ** 2 + 4 * (order - 1))
+  const rotated = turn('x')
+  expect(rotated).not.toEqual(initial)
+  expect(cube.isSolved(rotated)).toBe(true)
+})
+
+it('重复六次四步公式完整还原位置和朝向', () => {
+  const cube = createNxNCube(3)
+  const cycle = "(R U R' U')"
+  const initial = cube.solved()
+  expect(cube.isSolved(cube.parse(cycle).reduce(cube.apply, initial))).toBe(false)
+  expect(cube.parse(cycle + '6').reduce(cube.apply, initial)).toEqual(initial)
+})
+
+it('空输入不产生转动，小写宽层、三层和整体旋转解析到正确深度', () => {
+  const cube = createNxNCube(6)
+  expect(cube.safeParse('')).toEqual({ ok: true, moves: [] })
+  expect(cube.parse('r 3Rw x')).toEqual([
+    { face: 'R', depth: 2, amount: 1 },
+    { face: 'R', depth: 3, amount: 1 },
+    { face: 'x', depth: 6, amount: 1 },
+  ])
+})
+
+describe('公式输入边界', () => {
+  it('拒绝偶数阶空转、零层和超出范围的宽层，保留合法宽层和整体转动', () => {
+    const cube = createNxNCube(4)
+    for (const invalid of ['M', 'E2', "S'", '0Rw', '4Lw', '99Bw']) {
+      expect(cube.safeParse(invalid).ok).toBe(false)
+      expect(() => cube.parse(invalid)).toThrow()
     }
-    it(`${N}x${N} M 改变了状态 (不是 no-op)`, () => {
-      const p = createNxNCube(N)
-      const s = p.apply(p.solved(), m('M'))
-      expect(p.isSolved(s)).toBe(false)
-    })
-  }
-
-  for (const N of [2, 4, 6]) {
-    it(`${N}x${N} (偶数) M 是 no-op (无 dead-middle)`, () => {
-      const p = createNxNCube(N)
-      const s = p.apply(p.solved(), m('M'))
-      expect(p.isSolved(s)).toBe(true)
-    })
-  }
-})
-
-describe('NxN — 基础转动周期', () => {
-  for (const N of [2, 3, 4, 5, 6, 7]) {
-    for (const f of ['R', 'L', 'U', 'D', 'F', 'B'] as const) {
-      it(`${N}x${N} ${f} 转 4 次回到 solved`, () => {
-        const p = createNxNCube(N)
-        let s = p.solved()
-        for (let i = 0; i < 4; i++) s = p.apply(s, m(f))
-        expect(p.isSolved(s)).toBe(true)
-      })
-    }
-  }
-})
-
-describe('NxN — wide 层 + 大魔方专用层', () => {
-  it('4x4 Rw 转 4 次回到 solved', () => {
-    const p = createNxNCube(4)
-    let s = p.solved()
-    for (let i = 0; i < 4; i++) s = p.apply(s, m('R', 2))
-    expect(p.isSolved(s)).toBe(true)
+    expect(cube.formatMoves(cube.parse("Rw 3Fw' x y z"))).toBe("Rw 3Fw' x y z")
+    expect(createNxNCube(3).safeParse('M E S r').ok).toBe(true)
   })
 
-  it('5x5 3Rw 转 4 次回到 solved', () => {
-    const p = createNxNCube(5)
-    let s = p.solved()
-    for (let i = 0; i < 4; i++) s = p.apply(s, m('R', 3))
-    expect(p.isSolved(s)).toBe(true)
-  })
-})
-
-describe('NxN — 整体旋转', () => {
-  for (const N of [2, 3, 4, 5]) {
-    for (const f of ['x', 'y', 'z'] as const) {
-      it(`${N}x${N} ${f} 转 4 次回到 solved`, () => {
-        const p = createNxNCube(N)
-        let s = p.solved()
-        for (let i = 0; i < 4; i++) s = p.apply(s, p.parse(f)[0]!)
-        expect(p.isSolved(s)).toBe(true)
-      })
-    }
-  }
-})
-
-describe('NxN — move 与逆对消', () => {
-  for (const N of [2, 3, 4, 5]) {
-    it(`${N}x${N} R R' = solved`, () => {
-      const p = createNxNCube(N)
-      let s = p.solved()
-      s = p.apply(s, m('R'))
-      s = p.apply(s, m('R', 1, 3))
-      expect(p.isSolved(s)).toBe(true)
-    })
-  }
-})
-
-describe('NxN — Sexy move 周期', () => {
-  for (const N of [3, 4, 5]) {
-    it(`${N}x${N} (R U R' U')^6 = solved`, () => {
-      const p = createNxNCube(N)
-      let s = p.solved()
-      const sexy = [m('R'), m('U'), m('R', 1, 3), m('U', 1, 3)]
-      for (let i = 0; i < 6; i++) for (const mv of sexy) s = p.apply(s, mv)
-      expect(p.isSolved(s)).toBe(true)
-    })
-  }
-})
-
-describe('NxN — 打乱再逆向应用回到 solved', () => {
-  for (const N of [2, 3, 4, 5, 6, 7]) {
-    it(`${N}x${N} scramble + inverse = solved`, () => {
-      const p = createNxNCube(N)
-      const scr = p.generateScramble({ seed: 42 })
-      let s = p.solved()
-      for (const mv of scr) s = p.apply(s, mv)
-      // 大多数情况下打乱后不是 solved
-      expect(p.isSolved(s)).toBe(false)
-      // 反向序列应用回 solved
-      for (let i = scr.length - 1; i >= 0; i--) s = p.apply(s, p.inverseMove(scr[i]!))
-      expect(p.isSolved(s)).toBe(true)
-    })
-  }
-})
-
-describe('NxN parser', () => {
-  it('数字前缀 wide: 3Rw', () => {
-    const p = createNxNCube(5)
-    expect(p.parse('3Rw')).toEqual([m('R', 3)])
-  })
-
-  it('小写 r = Rw (depth 2)', () => {
-    const p = createNxNCube(4)
-    expect(p.parse('r')).toEqual([m('R', 2)])
-  })
-
-  it('整体旋转 x 的 depth 被规整化为 N', () => {
-    const p = createNxNCube(4)
-    expect(p.parse('x')).toEqual([{ face: 'x', depth: 4, amount: 1 }])
+  it('识别未结束的注释，限制深层递归和分组指数展开', () => {
+    const cube = createNxNCube(3)
+    expect(cube.safeParse('R /* 未完成').ok).toBe(false)
+    expect(cube.safeParse('('.repeat(200) + 'F' + ')'.repeat(200)).ok).toBe(false)
+    expect(cube.safeParse('((U)999)999').ok).toBe(false)
+    expect(cube.parse("(R /* 注释 */ U R' U')6")).toHaveLength(24)
   })
 })

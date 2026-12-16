@@ -8,7 +8,7 @@ body:
     attributes:
       label: 想解决什么问题?
       description: 描述当前的不便 / 缺失的能力
-      placeholder: 我在挑战模式下想加 +2 / DNF 惩罚标记, 但现在...
+      placeholder: 我想在表格里分析三阶挑战成绩，目前只能逐条手动记录。
     validations:
       required: true
 
@@ -16,7 +16,7 @@ body:
     id: proposal
     attributes:
       label: 期望的解决方案
-      placeholder: 在 TimesPanel 每条成绩旁加 [+2] [DNF] 按钮
+      placeholder: 希望在挑战成绩面板增加导出按钮，把当前阶数的成绩和罚时标记保存为 CSV。
     validations:
       required: true
 

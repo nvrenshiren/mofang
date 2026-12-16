@@ -117,7 +117,12 @@ export class TimesStore {
       const raw = localStorage.getItem(this.key)
       if (!raw) return
       const parsed = JSON.parse(raw) as Persisted
-      this.records = Array.isArray(parsed.records) ? parsed.records : []
+      if (!Array.isArray(parsed?.records)) return
+      this.records = parsed.records.filter(r =>
+        r && Number.isFinite(r.at) && Number.isFinite(r.ms) && r.ms >= 0 &&
+        ['ok', 'dnf', 'plus2'].includes(r.penalty) &&
+        Array.isArray(r.scramble) && Array.isArray(r.solveMoves),
+      ).slice(-MAX_RECORDS)
     } catch {
       this.records = []
     }

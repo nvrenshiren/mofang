@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { applyMove, layerSelector, type NxNFaceId, type NxNMove } from '../../domain/puzzles/nxn/NxNMoves'
 import { solvedState, solvedStickersOfPosition, type NxNState } from '../../domain/puzzles/nxn/NxNState'
-import type { PuzzleRenderer } from '../../domain/puzzles/Puzzle'
+import type { PuzzleRenderer } from '../PuzzleRenderer'
 import type { Stage } from '../Stage'
 
 /**
@@ -10,34 +10,26 @@ import type { Stage } from '../Stage'
  *
  * 设计要点:
  *   - 整个魔方占世界空间 ~3 单位边长 (跟现有 3x3 视觉一致)
- *   - 单 cubie 大小 = 3 / N * 0.95, 留 5% 缝隙
  *   - 共享 mesh geometry / material 减少 GPU 切换
  *   - 层旋转: rotor Group 临时 attach 受影响 cubie, slerp 动画, 完成后释放
- *   - 大魔方 (N>=5): 相机距离自适应, 避免出框
  */
 
 const FACE_HEX = {
-  R: '#c41e3a', L: '#f08000', U: '#f5f5f0', D: '#f5c518', F: '#1a9f3a', B: '#1464d6',
+  R: '#fa353c', L: '#ff8c21', U: '#f4f6fa', D: '#ffdb20', F: '#00c680', B: '#317aff',
 } as const
 type FaceCol = keyof typeof FACE_HEX
 
 const EASE = (t: number) => 1 - Math.pow(1 - t, 3)
 
-interface CubieMeshMeta {
-  /** 在 NxNState.cubies 中的 id */
-  id: number
-  /** 几何中心点的世界坐标 (基于 solved 初始位置) */
-  initialIdx: readonly [number, number, number]
-  group: THREE.Group
-}
-
 interface PendingMove {
+  from: number
   move: NxNMove
   durationMs: number
   resolve: () => void
 }
 
 interface ActiveAnim {
+  from: number
   move: NxNMove
   axis: THREE.Vector3
   angle: number
@@ -55,8 +47,9 @@ export class NxNCubeRenderer implements PuzzleRenderer<NxNState, NxNMove> {
   private state: NxNState
   /** mesh 索引: cubie.id → mesh */
   private cubieMeshes: THREE.Group[] = []
-  private cubieMetas: CubieMeshMeta[] = []
 
+  // 拖动仅临时改变转轴，松手确认时才向动作总线提交一步。
+  private preview: { move: NxNMove; ids: number[]; angle: number; returning: number | null } | null = null
   private queue: PendingMove[] = []
   private active: ActiveAnim | null = null
   private unsubTick: (() => void) | null = null
@@ -81,7 +74,7 @@ export class NxNCubeRenderer implements PuzzleRenderer<NxNState, NxNMove> {
     this.root.add(this.rotor)
 
     this.buildMeshes()
-    this.fitCameraForSize()
+    this.syncToState(initialState)
     this.unsubTick = stage.addUpdater((dt) => this.tick(dt))
   }
 
@@ -95,10 +88,9 @@ export class NxNCubeRenderer implements PuzzleRenderer<NxNState, NxNMove> {
     }
     for (const d of this.disposeBag) d.dispose()
     this.disposeBag = []
+    this.preview = null
     this.cubieMeshes = []
-    this.cubieMetas = []
-    this.queue = []
-    this.active = null
+    this.cancelMoves()
     this.root = null
     this.rotor = null
     this.stage = null
@@ -109,31 +101,28 @@ export class NxNCubeRenderer implements PuzzleRenderer<NxNState, NxNMove> {
   private buildMeshes(): void {
     const N = this.N
     const totalSize = 3 // 世界单位:整个 cube 边长约 3
-    const cubieSize = totalSize / N * 0.95
-    const cubieRadius = Math.min(0.06, cubieSize * 0.08)
+    const cubieSize = totalSize / N * 0.99
+    const cubieRadius = cubieSize * 0.05
     const stickerSize = cubieSize * 0.85
-    const stickerThickness = 0.012
-    const stickerRadius = Math.min(0.10, cubieSize * 0.10)
-    const stickerInset = cubieSize / 2 + stickerThickness / 2 - 0.001
-    const spacing = totalSize / N
 
     const bodyGeo = new RoundedBoxGeometry(cubieSize, cubieSize, cubieSize, 2, cubieRadius)
-    const stickerGeo = new RoundedBoxGeometry(stickerSize, stickerSize, stickerThickness, 1, stickerRadius)
+    const stickerGeo = roundedSticker(stickerSize)
     this.disposeBag.push(bodyGeo, stickerGeo)
 
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x141822, roughness: 0.55, metalness: 0.05 })
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x17191d, roughness: 0.44, metalness: 0.1 })
     this.disposeBag.push(bodyMat)
     const stickerMats: Record<FaceCol, THREE.MeshStandardMaterial> = {} as Record<FaceCol, THREE.MeshStandardMaterial>
     for (const k of Object.keys(FACE_HEX) as FaceCol[]) {
       const c = new THREE.Color(FACE_HEX[k])
       stickerMats[k] = new THREE.MeshStandardMaterial({
-        color: c, roughness: 0.32, metalness: 0,
-        emissive: c.clone().multiplyScalar(0.08),
+        color: c, roughness: 0.47, metalness: 0,
+        emissive: c.clone().multiplyScalar(0.04),
       })
       this.disposeBag.push(stickerMats[k])
     }
 
-    for (const cubie of this.state.cubies) {
+    // 贴纸由块的初始位置决定，即使挂载时传入的是打乱状态。
+    for (const cubie of solvedState(N).cubies) {
       const stickers = solvedStickersOfPosition(N, cubie.i)
       const group = new THREE.Group()
       const body = new THREE.Mesh(bodyGeo, bodyMat)
@@ -143,43 +132,30 @@ export class NxNCubeRenderer implements PuzzleRenderer<NxNState, NxNMove> {
       for (const [dirKey, color] of stickers) {
         const [dx, dy, dz] = dirKey.split(',').map(Number) as [number, number, number]
         const sticker = new THREE.Mesh(stickerGeo, stickerMats[color])
-        sticker.position.set(dx * stickerInset, dy * stickerInset, dz * stickerInset)
+        sticker.position.set(dx, dy, dz).multiplyScalar(cubieSize / 2)
         sticker.lookAt(dx * 10, dy * 10, dz * 10)
         group.add(sticker)
+        const center = (N - 1) / 2
+        if (color === 'U' && cubie.i[0] === center && cubie.i[2] === center && this.stage?.mark) {
+          const logo = new THREE.PlaneGeometry(stickerSize * .49, stickerSize * .54)
+          const ink = new THREE.MeshBasicMaterial({ map: this.stage.mark, transparent: true, depthWrite: false })
+          this.disposeBag.push(logo, ink)
+          const mark = new THREE.Mesh(logo, ink)
+          mark.position.z = stickerSize * .013
+          sticker.add(mark)
+        }
       }
-
-      // 初始位置 (索引 → 世界坐标)
-      const wx = (cubie.i[0] - (N - 1) / 2) * spacing
-      const wy = (cubie.i[1] - (N - 1) / 2) * spacing
-      const wz = (cubie.i[2] - (N - 1) / 2) * spacing
-      group.position.set(wx, wy, wz)
 
       this.root!.add(group)
       this.cubieMeshes[cubie.id] = group
-      this.cubieMetas[cubie.id] = {
-        id: cubie.id,
-        initialIdx: cubie.i,
-        group,
-      }
     }
-  }
-
-  private fitCameraForSize(): void {
-    // 大魔方 (N>=5) 相机拉远一点
-    if (!this.stage) return
-    const N = this.N
-    const baseDist = Math.sqrt(5.2 ** 2 + 4.0 ** 2 + 6.2 ** 2) // = 默认距离 ~ 8.7
-    const factor = Math.max(1, 1 + (N - 3) * 0.12)
-    const targetDist = baseDist * factor
-    const dir = this.stage.camera.position.clone().normalize()
-    this.stage.camera.position.copy(dir.multiplyScalar(targetDist))
-    this.stage.camera.lookAt(0, 0, 0)
   }
 
   // ---- 状态同步 ----
 
   syncToState(state: NxNState): void {
     this.state = state
+    this.stage?.invalidate()
     const N = this.N
     const spacing = 3 / N
     for (const c of state.cubies) {
@@ -202,18 +178,69 @@ export class NxNCubeRenderer implements PuzzleRenderer<NxNState, NxNMove> {
 
   // ---- 动画 ----
 
+  private attachLayer(move: NxNMove) {
+    const selected = layerSelector(this.N, move)
+    const ids: number[] = []
+    for (const cubie of this.state.cubies) {
+      if (!selected(cubie.i)) continue
+      ids.push(cubie.id)
+      this.rotor!.add(this.cubieMeshes[cubie.id]!)
+    }
+    return ids
+  }
+
+  private releaseLayer(ids: number[]) {
+    this.rotor!.quaternion.identity()
+    for (const id of ids) this.root!.add(this.cubieMeshes[id]!)
+  }
+
+  previewTurn(move: NxNMove, progress: number) {
+    if (!this.stage || this.isBusy()) return
+    if (this.preview?.move.face !== move.face || this.preview.move.depth !== move.depth) {
+      this.cancelPreview()
+      this.preview = { move, ids: this.attachLayer(move), angle: 0, returning: null }
+    }
+    const preview = this.preview
+    preview.move = move
+    preview.returning = null
+    preview.angle = signedAngleFor(move) * progress
+    this.rotor!.quaternion.setFromAxisAngle(axisVectorFor(move.face), preview.angle)
+    this.stage.invalidate()
+  }
+
+  cancelPreview(animate = false) {
+    if (!this.preview) return
+    if (animate) this.preview.returning = 0
+    else {
+      this.releaseLayer(this.preview.ids)
+      this.preview = null
+    }
+    this.stage?.invalidate()
+  }
+
   enqueueMove(move: NxNMove, durationMs = 220): Promise<void> {
     return new Promise<void>((resolve) => {
-      this.queue.push({ move, durationMs, resolve })
+      const from = this.preview?.move === move ? this.preview.angle : 0
+      this.cancelPreview()
+      this.queue.push({ move, from, durationMs, resolve })
+      this.stage?.invalidate()
     })
   }
 
   clearQueue(): void {
+    this.cancelPreview()
+    if (this.active) {
+      this.releaseLayer(this.active.rotatingIds)
+      this.stage?.invalidate()
+    }
+    this.cancelMoves()
+  }
+
+  private cancelMoves(): void {
+    this.active?.resolve()
+    this.active = null
     for (const p of this.queue) p.resolve()
     this.queue = []
-    if (this.active) {
-      this.finishActive()
-    }
   }
 
   isBusy(): boolean {
@@ -221,36 +248,50 @@ export class NxNCubeRenderer implements PuzzleRenderer<NxNState, NxNMove> {
   }
 
   private tick(dtSec: number): void {
-    if (!this.active && this.queue.length > 0) this.startNext()
-    if (!this.active) return
-    const a = this.active
-    a.elapsed += dtSec * 1000
-    const t = Math.min(1, a.elapsed / a.duration)
-    const eased = EASE(t)
-    this.rotor!.quaternion.setFromAxisAngle(a.axis, a.angle * eased)
-    if (t >= 1) this.finishActive()
+    const preview = this.preview
+    if (preview && preview.returning !== null) {
+      preview.returning += dtSec / 0.105
+      if (preview.returning >= 1) this.cancelPreview()
+      else {
+        const angle = preview.angle * (1 - EASE(preview.returning))
+        this.rotor!.quaternion.setFromAxisAngle(axisVectorFor(preview.move.face), angle)
+        this.stage?.invalidate()
+      }
+      return
+    }
+
+    // 每帧剩余的时间传给下一步，低帧率设备上也不会累积整帧的等待。
+    let budget = THREE.MathUtils.clamp(dtSec * 1000, 0, 250)
+    while (this.active || this.queue.length) {
+      if (!this.active) this.startNext()
+      const a = this.active!
+      const step = Math.min(a.duration - a.elapsed, budget)
+      a.elapsed += step
+      budget -= step
+      if (a.elapsed >= a.duration) {
+        this.finishActive()
+        continue
+      }
+      const angle = a.from + (a.angle - a.from) * EASE(a.elapsed / a.duration)
+      this.rotor!.quaternion.setFromAxisAngle(a.axis, angle)
+      this.stage?.invalidate()
+      break
+    }
   }
 
   private startNext(): void {
-    const N = this.N
     const next = this.queue.shift()!
-    const sel = layerSelector(N, next.move)
-    const ids: number[] = []
-    for (const c of this.state.cubies) if (sel(c.i)) ids.push(c.id)
-
-    const axisVec = axisVectorFor(next.move.face)
     const angle = signedAngleFor(next.move)
-
-    this.rotor!.quaternion.identity()
-    for (const id of ids) this.rotor!.attach(this.cubieMeshes[id]!)
-
+    const remaining = 1 - Math.abs(next.from / angle)
+    const speed = Math.min(2, 1 + this.queue.length * 0.16)
     this.active = {
       move: next.move,
-      axis: axisVec,
+      axis: axisVectorFor(next.move.face),
       angle,
+      from: next.from,
       elapsed: 0,
-      duration: next.durationMs,
-      rotatingIds: ids,
+      duration: next.durationMs * remaining / speed,
+      rotatingIds: this.attachLayer(next.move),
       resolve: next.resolve,
     }
   }
@@ -258,16 +299,15 @@ export class NxNCubeRenderer implements PuzzleRenderer<NxNState, NxNMove> {
   private finishActive(): void {
     if (!this.active) return
     const a = this.active
-    for (const id of a.rotatingIds) this.root!.attach(this.cubieMeshes[id]!)
-    this.rotor!.quaternion.identity()
+    this.releaseLayer(a.rotatingIds)
 
     this.state = applyMove(this.state, a.move)
     // 强制同步以消除浮点漂移
     this.syncToState(this.state)
 
+    this.active = null
     this.onMoveApplied?.(a.move)
     a.resolve()
-    this.active = null
   }
 }
 
@@ -301,4 +341,27 @@ export function signedAngleFor(move: NxNMove): number {
   })()
   const base = sign * _90 * dir
   return move.amount === 2 ? base * 2 : base
+}
+
+// 圆角贴片在 XY 平面成型，倒角与贴片厚度独立，斜视时保留柔和的边缘高光。
+function roundedSticker(size: number) {
+  const h = size * 0.49
+  const r = size * 0.105
+  const shape = new THREE.Shape()
+  shape.moveTo(-h + r, -h)
+  shape.lineTo(h - r, -h)
+  shape.quadraticCurveTo(h, -h, h, -h + r)
+  shape.lineTo(h, h - r)
+  shape.quadraticCurveTo(h, h, h - r, h)
+  shape.lineTo(-h + r, h)
+  shape.quadraticCurveTo(-h, h, -h, h - r)
+  shape.lineTo(-h, -h + r)
+  shape.quadraticCurveTo(-h, -h, -h + r, -h)
+  return new THREE.ExtrudeGeometry(shape, {
+    depth: size * 0.005,
+    bevelThickness: size * 0.005,
+    bevelSize: size * 0.005,
+    bevelSegments: 2,
+    curveSegments: 5,
+  })
 }

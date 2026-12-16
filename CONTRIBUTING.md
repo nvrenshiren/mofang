@@ -1,130 +1,89 @@
 # 贡献指南
 
-感谢有兴趣为 Cubelab 做贡献!本文档说明如何提 issue、提 PR、本地开发与测试约定。
+[English](#contributing-english)
 
-[English version below](#contributing-english)
+## 本地开发
 
----
-
-## 🔧 开发环境
-
-| 工具 | 版本 |
-|---|---|
-| Node.js | ≥ 20.19 |
-| 包管理 | npm (项目使用 package-lock.json 锁版本) |
-| 编辑器 | 任何支持 TypeScript 的 (推荐 VS Code + ESLint) |
+使用 npm 和支持 WebGL 2 的浏览器。Node.js 版本要求见[快速开始](README.md#快速开始)。以下命令从主仓库创建本地副本，使用个人 Fork 时请替换仓库地址。
 
 ```bash
 git clone https://github.com/nvrenshiren/mofang.git
 cd mofang
-npm install
-npm run dev        # 启动开发服务器
+npm ci
+npm run dev
 ```
 
-## 📦 提交流程
+## 反馈与提交流程
 
-1. **Fork 仓库** 到你的账号
-2. **创建特性分支**:`git checkout -b feat/your-feature` 或 `fix/bug-name`
-3. **写代码 + 测试**:任何新功能需要对应的单元测试在 `src/**/*.test.ts`
-4. **跑全套验证**:
-   ```bash
-   npm run typecheck     # 严格类型检查必须通过
-   npm test              # 280+ 单元测试全过
-   npm run test:e2e      # 12 个端到端测试全过 (改了 UI 必跑)
-   npm run build         # 生产构建必须成功
-   ```
-5. **commit message** 遵循 [Conventional Commits](https://www.conventionalcommits.org/) 风格,常用前缀:
-   - `feat(scope):` 新功能
-   - `fix(scope):` Bug 修复
-   - `docs:` 文档
-   - `test:` 测试
-   - `refactor:` 重构 (不改行为)
-   - `chore:` 杂项
-   - `ci:` CI 配置
-6. **推送并发起 PR**,描述清楚改了什么、为什么、怎么测的
+- [报告问题](.github/ISSUE_TEMPLATE/bug_report.yml)时提供阶数、模式、复现步骤、预期和实际表现、浏览器版本与操作系统。交互问题请注明使用鼠标、键盘还是触屏。可以附上控制台错误、截图或录屏。
+- [建议功能](.github/ISSUE_TEMPLATE/feature_request.yml)时说明使用场景、遇到的困难与期望方案，也可以描述现有替代方案。
 
-## 🧪 测试约定
+1. 从 Fork 创建分支，例如 `feat/your-feature` 或 `fix/bug-name`。每次改动聚焦一个目的。
+2. 按行为变化补充回归用例，优先复用现有场景。运行 `npm test` 和 `npm run build`，构建已包含类型检查。涉及界面、渲染或交互时，再运行[浏览器测试](README.md#测试)。触屏改动请说明验证过的设备或模拟环境。
+3. 提交消息遵循 [Conventional Commits](https://www.conventionalcommits.org/)，常用类型有 `feat`、`fix`、`docs`、`test`、`refactor`、`chore` 和 `ci`。
+4. 推送分支并按 [PR 模板](.github/pull_request_template.md)说明改动原因、验证结果和未覆盖范围。若更改偏好或成绩格式，说明已有浏览器数据如何处理。
 
-- **domain 层**:任何逻辑变更必须有单元测试。新谜题需通过 `puzzle.contract.test.ts` 的 11 项合同测试
-- **render 层**:涉及动画轴/角度的改动需补 `NxNCubeRenderer.test.ts` 风格的回归测试
-- **UI 层**:大型 UI 变更建议补 e2e
+## 代码组织
 
-## 🧩 新增谜题清单
+- 使用严格模式 TypeScript，禁止使用 `any`。类型和标识符使用英文，可用中文注释解释原因。
+- 谜题规则和历史计算放在 [domain](src/domain/)，保持状态不可变。由[会话](src/store/session.ts)协调应用状态、音效和持久化。页面通过 [StoreProvider](src/store/StoreProvider.tsx) 订阅状态并派发动作。
+- 页面布局与练习工具放在 [practice](src/pages/practice/)，通用组件放在 [components](src/components/)。主题和上游组件适配见[主题接入说明](design-system/README.md)。
 
-1. 在 `src/domain/puzzles/<name>/` 下实现 `Puzzle<S, M>` 接口
-2. 在 `src/render/puzzles/` 实现对应 `PuzzleRenderer<S, M>`
-3. `src/domain/puzzles/registry.ts` 注册 entry
-4. `src/domain/puzzles/Puzzle.ts` 的 `PuzzleId` 加入新 id
-5. 单元测试通过 Puzzle 合同测试自动覆盖(11 项)
-6. `e2e/puzzles.spec.ts` 把新 puzzle id 加进 PUZZLES 列表
+### 扩展谜题
 
-## 🐛 报 Bug
+增加立方体阶数时，按下列路径检查相互依赖的实现。
 
-请用 [Issue 模板](.github/ISSUE_TEMPLATE/bug_report.yml) 提交,附上:
-- 复现步骤
-- 期望/实际行为
-- 浏览器 + OS
-- 控制台错误(如有)
-- 截图或录屏(强烈建议,可视化 bug 必备)
+1. 在 [Puzzle.ts](src/domain/puzzles/Puzzle.ts) 扩展 `PuzzleId`，在 [NxNCube.ts](src/domain/puzzles/nxn/NxNCube.ts) 补齐 ID 和打乱长度，在[注册表](src/domain/puzzles/registry.ts)加入阶数。同步检查 [NxNScramble.ts](src/domain/puzzles/nxn/NxNScramble.ts) 中的默认步数和层宽。
+2. 核对[公式解析](src/domain/puzzles/nxn/NxNParser.ts)、[示例](src/pages/practice/examples.ts)、[键盘](src/input/Keyboard.ts)、[转动面板](src/pages/practice/MovePanel.tsx)、[触屏按键](src/pages/practice/TouchKeys.tsx)和[拖动选层](src/render/puzzles/CubeDrag.ts)。现有宽层快捷键和面板最多支持三层。
+3. [谜题契约测试](src/domain/puzzles/puzzle.contract.test.ts)和[浏览器切换用例](e2e/puzzles.spec.ts)读取注册表。检查 [NxN](src/domain/puzzles/nxn/NxN.test.ts)、[键盘](src/input/Keyboard.test.ts)和[拖动](src/render/puzzles/CubeDrag.test.ts)中显式列出的阶数，按实际风险补充覆盖。
 
-## ✨ 提建议 / 新功能
+新增其他类型的谜题时，需要实现 `Puzzle<S, M>` 和 [PuzzleRenderer](src/render/PuzzleRenderer.ts)，并调整注册表的阶数假设。[渲染器工厂](src/render/createRenderer.ts)目前直接创建 `NxNCubeRenderer`，[手势处理](src/input/CubeGestures.ts)也检查该类型。还需核对键位、面板、[偏好恢复](src/store/persistence.ts)和[成绩存储](src/challenge/Times.ts)是否适配新谜题。
 
-用 [Feature Request 模板](.github/ISSUE_TEMPLATE/feature_request.yml),说明:
-- 使用场景
-- 现有替代方案的不足
-- (可选) 实现思路
+## 协作与许可
 
-## 📐 代码风格
-
-- TypeScript strict 模式,**禁止** `any`
-- 函数式优先(domain 层全部 pure functions / immutable state)
-- 中文注释 OK,但**类型/标识符必须英文**
-- 不要无意义重构;改动尽量小步、聚焦单一目的
-- 不必要的注释别加(代码本身要可读)
-
-## 📜 行为准则
-
-请保持友善与专业。批评观点不要批评人。详见 [Contributor Covenant 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/)。
+请遵守 [Contributor Covenant 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/)，讨论时聚焦问题本身。提交贡献即表示同意按项目的 [MIT 许可](LICENSE)授权该贡献。
 
 ---
 
 # Contributing (English)
 
-Thanks for considering contributing to Cubelab! Quick reference:
+## Local development
 
-## Dev Setup
+Use npm and a browser with WebGL 2. Check the [quick start](README.en.md#quick-start) for Node.js requirements. Substitute your fork's URL when working from a fork.
 
 ```bash
 git clone https://github.com/nvrenshiren/mofang.git
 cd mofang
-npm install            # Node ≥ 20.19 required
+npm ci
 npm run dev
 ```
 
-## PR Flow
+## Issues and pull requests
 
-1. Fork → branch (`feat/...` or `fix/...`)
-2. Code + matching tests in `src/**/*.test.ts`
-3. Run all checks:
-   ```bash
-   npm run typecheck && npm test && npm run test:e2e && npm run build
-   ```
-4. Commit using [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`, `ci:`)
-5. Push and open PR with a clear description
+- [Report a bug](.github/ISSUE_TEMPLATE/bug_report.yml) with the size, mode, steps, expected and actual behavior, browser version and OS. Specify the input device for interaction issues. Console errors, screenshots and recordings are welcome.
+- [Request a feature](.github/ISSUE_TEMPLATE/feature_request.yml) by describing your use case, the problem and a proposed solution. Mention workarounds if relevant.
 
-## Adding a New Puzzle
+1. Create a focused branch on your fork, such as `feat/your-feature` or `fix/bug-name`.
+2. Cover changed behavior, reusing existing scenarios where possible. Run `npm test` and `npm run build`. The build includes type checking. For UI, rendering or input changes, run the [browser tests](README.en.md#testing) too. Identify the devices or emulators used for touch checks.
+3. Follow [Conventional Commits](https://www.conventionalcommits.org/). Common types include `feat`, `fix`, `docs`, `test`, `refactor`, `chore` and `ci`.
+4. Push the branch and use the [PR template](.github/pull_request_template.md) to explain the change, results and gaps. Describe how changes to preferences or results affect existing browser data.
 
-See the checklist in `README.en.md` § Adding a New Puzzle. In short:
-1. Implement `Puzzle<S, M>` under `src/domain/puzzles/<name>/`
-2. Implement `PuzzleRenderer<S, M>` under `src/render/puzzles/`
-3. Register in `registry.ts`, add id to `PuzzleId`
-4. Contract tests cover the rest automatically
+## Code organization
 
-## Code Style
+- Use strict TypeScript without `any`. Write types and identifiers in English. Chinese comments are welcome.
+- Keep puzzle rules and history operations in [domain](src/domain/) with immutable state. The [session](src/store/session.ts) coordinates state, audio and persistence. Pages subscribe and dispatch actions through [StoreProvider](src/store/StoreProvider.tsx).
+- Keep layout and practice tools in [practice](src/pages/practice/) and reusable UI in [components](src/components/). See [theme integration](design-system/README.md) for upstream component adaptations.
 
-- TypeScript strict, **no `any`**
-- Functional / immutable in `domain/` layer
-- Chinese comments OK, but **types & identifiers must be English**
-- Small focused commits; don't refactor unrelated code
+### Extending puzzles
 
-By contributing you agree to license your work under MIT.
+For a new cube size, check the following dependencies.
+
+1. Extend `PuzzleId` in [Puzzle.ts](src/domain/puzzles/Puzzle.ts), add the ID and scramble length in [NxNCube.ts](src/domain/puzzles/nxn/NxNCube.ts), then add the size to the [registry](src/domain/puzzles/registry.ts). Check default lengths and widths in [NxNScramble.ts](src/domain/puzzles/nxn/NxNScramble.ts).
+2. Review the [parser](src/domain/puzzles/nxn/NxNParser.ts), [examples](src/pages/practice/examples.ts), [keyboard](src/input/Keyboard.ts), [move panel](src/pages/practice/MovePanel.tsx), [touch keys](src/pages/practice/TouchKeys.tsx) and [drag selection](src/render/puzzles/CubeDrag.ts). Wide-turn shortcuts and panel tabs currently support up to three layers.
+3. [Contract tests](src/domain/puzzles/puzzle.contract.test.ts) and [browser switching tests](e2e/puzzles.spec.ts) read the registry. Review explicit sizes in the [NxN](src/domain/puzzles/nxn/NxN.test.ts), [keyboard](src/input/Keyboard.test.ts) and [drag](src/render/puzzles/CubeDrag.test.ts) tests and cover any new behavior.
+
+For another puzzle family, implement `Puzzle<S, M>` and [PuzzleRenderer](src/render/PuzzleRenderer.ts) and revisit the registry's cube-size assumptions. The [renderer factory](src/render/createRenderer.ts) constructs `NxNCubeRenderer` directly and [gestures](src/input/CubeGestures.ts) check that type. Review key bindings, panels, [preference loading](src/store/persistence.ts) and [result storage](src/challenge/Times.ts) for compatibility.
+
+## Conduct and license
+
+Follow the [Contributor Covenant 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/). Keep feedback focused on the work. By contributing, you agree to license your contribution under the project's [MIT license](LICENSE).

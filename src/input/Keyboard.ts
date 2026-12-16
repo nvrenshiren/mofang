@@ -11,7 +11,7 @@ import type { Puzzle } from '../domain/puzzles/Puzzle'
  */
 
 export interface KeyboardOptions {
-  enabled?: () => boolean
+  enabled?: (event: KeyboardEventLike) => boolean
   isChallengeMode?: () => boolean
   /** 当前 puzzle 的 getter (切换 puzzle 时键位即时更新) */
   getPuzzle: () => Puzzle<unknown, unknown>
@@ -20,6 +20,8 @@ export interface KeyboardOptions {
 /** KeyboardEvent 中本模块用到的字段 — 提取为接口便于单元测试 (不依赖 DOM) */
 export interface KeyboardEventLike {
   readonly key: string
+  readonly defaultPrevented?: boolean
+  readonly isComposing?: boolean
   readonly shiftKey: boolean
   readonly altKey: boolean
   readonly ctrlKey: boolean
@@ -37,14 +39,17 @@ export function handleKeyboardEvent(
   ev: KeyboardEventLike,
   bus: ActionBus,
   opts: KeyboardOptions,
+  width: 1 | 2 | 3 = 1,
 ): void {
   const enabled = opts.enabled ?? (() => true)
   const isChallenge = opts.isChallengeMode ?? (() => false)
 
-  if (!enabled()) return
+  if (!enabled(ev) || ev.defaultPrevented || ev.isComposing) return
   // 输入框内的键盘事件不抢
   const tag = (ev.target as { tagName?: string } | null)?.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA') return
+  if (tag === 'SELECT' || (tag === 'BUTTON' && ev.key === ' ')) return
+  if (ev.target instanceof Object && 'isContentEditable' in ev.target && ev.target.isContentEditable) return
   if (ev.repeat) return
 
   const inChallenge = isChallenge()
@@ -82,13 +87,21 @@ export function handleKeyboardEvent(
   // Puzzle 的转动键
   const puzzle = opts.getPuzzle()
   const map = puzzle.keymap()
-  const k = ev.key.toLowerCase()
+  const shifted: Record<string, string> = { ':': ';', '{': '[', '_': '-' }
+  const k = shifted[ev.key] ?? ev.key.toLowerCase()
   const binding = map.find((b) => b.key === k)
   if (!binding) return
   ev.preventDefault()
 
   // 修饰 Shift = prime, Alt = 180°
   let move = binding.move
+  if (width > 1 && 'RLUDFB'.includes(binding.faceLabel)) {
+    const group = puzzle.buttonGroups().find(group =>
+      group.kind === 'wide' && group.depth === width && group.buttons[0]?.face === binding.faceLabel,
+    )
+    if (!group) return
+    move = puzzle.parse(group.buttons[0]!.label)[0]
+  }
   if (ev.altKey) move = doubleMove(move)
   else if (ev.shiftKey) move = puzzle.inverseMove(move)
 
@@ -98,9 +111,20 @@ export function handleKeyboardEvent(
 }
 
 export function installKeyboard(bus: ActionBus, opts: KeyboardOptions): () => void {
-  const handler = (ev: KeyboardEvent): void => handleKeyboardEvent(ev, bus, opts)
-  window.addEventListener('keydown', handler)
-  return () => window.removeEventListener('keydown', handler)
+  const events = new AbortController()
+  const { signal } = events
+  let width: 1 | 2 | 3 = 1
+  window.addEventListener('keydown', event => {
+    if (!event.repeat && !event.ctrlKey && !event.metaKey && (event.code === 'Digit2' || event.code === 'Digit3')) {
+      width = event.code === 'Digit2' ? 2 : 3
+    }
+    handleKeyboardEvent(event, bus, opts, width)
+  }, { signal })
+  window.addEventListener('keyup', event => {
+    if (event.code === 'Digit' + width) width = 1
+  }, { signal })
+  window.addEventListener('blur', () => { width = 1 }, { signal })
+  return () => events.abort()
 }
 
 /**

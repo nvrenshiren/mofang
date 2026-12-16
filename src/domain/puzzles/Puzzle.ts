@@ -1,16 +1,3 @@
-/**
- * 所有谜题都实现这两个接口
- *
- * Puzzle<State, Move>     纯逻辑: 状态/操作/求解/解析/打乱
- * PuzzleRenderer<S, M>    Three.js 渲染: 把状态映射到视觉, 队列化动画
- *
- * 二者分开是为了:
- *   - domain 层零 DOM/Three 依赖, 可在 Node 跑测试
- *   - 一个 puzzle 可以有多个渲染器 (3D / 展开图 / 等)
- */
-
-import type { Stage } from '../../render/Stage'
-
 export type PuzzleId = '2x2' | '3x3' | '4x4' | '5x5' | '6x6' | '7x7'
 
 export interface PuzzleMeta {
@@ -36,8 +23,8 @@ export interface ButtonSpec {
 
 export interface ButtonGroup {
   readonly label: string
-  /** 该组的视觉锚色 (跟谜题面色对齐) */
-  readonly color?: string
+  readonly kind: 'face' | 'slice' | 'wide' | 'rotation'
+  readonly depth: number
   readonly buttons: readonly ButtonSpec[]
 }
 
@@ -67,21 +54,4 @@ export interface Puzzle<State, Move> {
   buttonGroups(): readonly ButtonGroup[]
   /** UI: 键盘绑定 */
   keymap(): readonly KeyBinding<Move>[]
-}
-
-export interface PuzzleRenderer<State, Move> {
-  /** 创建 mesh 并挂入 stage; 同时设置初始状态 */
-  mount(stage: Stage, initialState: State): void
-  /** 移除 mesh, 释放资源 */
-  unmount(): void
-  /** 强制对齐: 把 mesh 一次同步到指定状态 (不动画) */
-  syncToState(state: State): void
-  /** 入队一个 move 的动画 */
-  enqueueMove(move: Move, durationMs: number): Promise<void>
-  /** 清空动画队列 */
-  clearQueue(): void
-  /** 是否还有动画在播 */
-  isBusy(): boolean
-  /** 每个 move 完成时触发 (sfx / 求解检测) */
-  onMoveApplied?: (move: Move) => void
 }

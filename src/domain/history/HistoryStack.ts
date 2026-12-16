@@ -21,9 +21,9 @@ export function push<T>(h: History<T>, m: T): History<T> {
 }
 
 export function pushMany<T>(h: History<T>, ms: readonly T[]): History<T> {
-  let cur = h
-  for (const m of ms) cur = push(cur, m)
-  return cur
+  if (!ms.length) return h
+  const moves = [...h.moves.slice(0, h.cursor), ...ms]
+  return { moves, cursor: moves.length }
 }
 
 export function undo<T>(h: History<T>, invert: (m: T) => T): { next: History<T>; inverse: T } | null {

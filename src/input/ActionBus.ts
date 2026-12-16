@@ -8,7 +8,8 @@ import type { AppMode } from '../types'
  */
 
 export type Action =
-  | { type: 'move'; move: unknown; source: 'keyboard' | 'button' | 'formula' | 'scramble' }
+  | { type: 'move'; move: unknown; source: 'keyboard' | 'button' | 'gesture' | 'formula' | 'scramble' }
+  | { type: 'formula'; moves: readonly unknown[] }
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'reset' }

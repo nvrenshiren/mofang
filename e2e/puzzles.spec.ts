@@ -1,134 +1,75 @@
-import { test, expect } from 'playwright/test'
+import { test, expect, type Page } from 'playwright/test'
+import type { Stage } from '../src/render/Stage'
+import { PUZZLES } from '../src/domain/puzzles/registry'
 
-/**
- * 逐谜题集成测试
- * 验证: canvas 存在 + 打乱按钮工作 + 重置按钮工作 + 无控制台错误
- * 截图存到 e2e/screenshots/ 便于人眼复核
- */
+type GameWindow = Window & { cubelab: { stage: Stage } }
 
-const PUZZLES = ['2x2', '3x3', '4x4', '5x5', '6x6', '7x7']
-
-test.beforeEach(async ({ page }) => {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`)
-  })
-  ;(page as unknown as { __errors: string[] }).__errors = errors
-
-  await page.goto('/')
-  // 等 cubelab 全局对象就绪 (main.ts 执行完毕)
-  await page.waitForFunction(
-    () => (window as unknown as { cubelab?: unknown }).cubelab !== undefined,
-    { timeout: 10_000 },
-  )
-})
-
-for (const id of PUZZLES) {
-  test(`puzzle ${id} 渲染 + 打乱 + 重置`, async ({ page }) => {
-    // 切到目标 puzzle
-    await page.locator('select[data-role="puzzle"]').selectOption(id)
-    await page.waitForTimeout(500)
-
-    // canvas 存在 + 有尺寸
-    const canvas = page.locator('canvas')
-    await expect(canvas).toBeVisible()
-    const box = await canvas.boundingBox()
-    expect(box?.width).toBeGreaterThan(100)
-    expect(box?.height).toBeGreaterThan(100)
-
-    // 验证当前 store 状态指向正确 puzzle
-    const puzzleId = await page.evaluate(() => {
-      type C = { store: { puzzle: { meta: { id: string } } } }
-      const c = (window as unknown as { cubelab: C }).cubelab
-      return c.store.puzzle.meta.id
-    })
-    expect(puzzleId).toBe(id)
-
-    // 截图
-    await page.screenshot({ path: `e2e/screenshots/${id}.png` })
-
-    // 训练模式打乱
-    await page.locator('[data-mode="training"]').click()
-    await page.waitForTimeout(200)
-    await page.locator('[data-role="scramble"]').click()
-
-    const scramblePanel = page.locator('text=当前打乱')
-    await expect(scramblePanel).toBeVisible({ timeout: 10_000 })
-
-    // 等动画放完
-    const waitMs = id === '7x7' || id === '6x6' ? 8000 : id === '5x5' || id === '4x4' ? 5000 : 3000
-    await page.waitForTimeout(waitMs)
-    await page.screenshot({ path: `e2e/screenshots/${id}-scrambled.png` })
-
-    // 重置
-    await page.locator('[data-role="reset"]').click()
-    await page.waitForTimeout(500)
-    await expect(scramblePanel).toBeHidden({ timeout: 5_000 })
-
-    // 重置后, 状态应为 solved
-    const isSolved = await page.evaluate(() => {
-      type C = { store: { puzzle: { isSolved: (s: unknown) => boolean }; state: unknown } }
-      const c = (window as unknown as { cubelab: C }).cubelab
-      return c.store.puzzle.isSolved(c.store.state)
-    })
-    expect(isSolved).toBe(true)
-
-    const errors = (page as unknown as { __errors: string[] }).__errors
-    expect(errors).toEqual([])
-  })
+async function waitForScene(page: Page, after = 0) {
+  await page.waitForFunction(previousFrame => {
+    const stage = (window as unknown as GameWindow).cubelab?.stage
+    if (!stage?.mark.image) return false
+    const { renderer } = stage
+    return !renderer.getContext().isContextLost() && renderer.info.render.frame > previousFrame &&
+      renderer.info.render.calls > 0
+  }, after)
 }
 
-test('谜题切换不会残留旧 mesh', async ({ page }) => {
-  const childCount = async (): Promise<number> =>
-    page.evaluate(() => {
-      type C = { stage: { cubeRoot: { children: unknown[] } } }
-      const c = (window as unknown as { cubelab: C }).cubelab
-      return c.stage.cubeRoot.children.length
-    })
-
-  await page.locator('select[data-role="puzzle"]').selectOption('3x3')
-  await page.waitForTimeout(300)
-  const c3 = await childCount()
-
-  await page.locator('select[data-role="puzzle"]').selectOption('5x5')
-  await page.waitForTimeout(300)
-  const c5 = await childCount()
-
-  await page.locator('select[data-role="puzzle"]').selectOption('2x2')
-  await page.waitForTimeout(300)
-  const c2 = await childCount()
-
-  // 每次切换后, cubeRoot 直接子节点数应保持 ≤ 1 (一个 puzzle root group)
-  // 不应累计
-  expect(c3).toBeLessThanOrEqual(2)
-  expect(c5).toBeLessThanOrEqual(2)
-  expect(c2).toBeLessThanOrEqual(2)
+test('在同一舞台切换各阶，打乱后可重置', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  await page.goto('/')
+  await waitForScene(page)
+  const selector = page.getByLabel('魔方阶数')
+  for (const puzzle of PUZZLES) {
+    if (await selector.inputValue() === puzzle.id) continue
+    const frame = await page.evaluate(() => (window as unknown as GameWindow).cubelab.stage.renderer.info.render.frame)
+    await selector.selectOption(puzzle.id)
+    await expect(page.getByLabel(puzzle.displayName + ' 魔方舞台')).toBeVisible()
+    await waitForScene(page, frame)
+  }
+  await page.locator('[data-role="scramble"]').click()
+  await expect(page.getByText('未还原', { exact: true })).toBeVisible()
+  await expect(page.getByText('当前打乱')).toBeVisible()
+  await page.locator('[data-role="reset"]').click()
+  await expect(page.getByText('已还原', { exact: true })).toBeVisible()
+  await expect(page.getByText('当前打乱')).toBeHidden()
+  expect(errors).toEqual([])
 })
 
-test('键盘 R 键转动 3x3 右层 + 撤销恢复', async ({ page }) => {
-  await page.locator('select[data-role="puzzle"]').selectOption('3x3')
-  await page.waitForTimeout(300)
-
-  // 按 R
-  await page.keyboard.press('r')
-  await page.waitForTimeout(400)
-
-  // 日志应有一条
-  const logEntries = page.locator('[data-role="entries"] span')
-  await expect(logEntries.first()).toHaveText('R', { timeout: 3_000 })
-
-  // 撤销
-  await page.keyboard.press('Control+z')
-  await page.waitForTimeout(400)
-
-  // 日志应空
-  await expect(logEntries).toHaveCount(0)
-
-  const isSolved = await page.evaluate(() => {
-    type C = { store: { puzzle: { isSolved: (s: unknown) => boolean }; state: unknown } }
-    const c = (window as unknown as { cubelab: C }).cubelab
-    return c.store.puzzle.isSolved(c.store.state)
+test('WebGL 上下文恢复后保留透明舞台和可见的魔方', async ({ page }) => {
+  await page.goto('/')
+  await waitForScene(page)
+  await page.evaluate(async () => {
+    const { stage } = (window as unknown as GameWindow).cubelab
+    const { renderer } = stage
+    const canvas = renderer.domElement
+    const lost = new Promise(resolve => canvas.addEventListener('webglcontextlost', resolve, { once: true }))
+    renderer.forceContextLoss()
+    await lost
+    // 等浏览器完成丢失事件的默认处理后再请求恢复。
+    await new Promise(requestAnimationFrame)
+    const restored = new Promise(resolve => canvas.addEventListener('webglcontextrestored', resolve, { once: true }))
+    renderer.forceContextRestore()
+    await restored
   })
-  expect(isSolved).toBe(true)
+  await waitForScene(page)
+  await page.getByLabel('魔方阶数').selectOption('5x5')
+  const alpha = await page.evaluate(async () => {
+    const { stage } = (window as unknown as GameWindow).cubelab
+    const gl = stage.renderer.getContext()
+    function sample(x: number, y: number) {
+      const pixel = new Uint8Array(4)
+      gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      return pixel[3]
+    }
+    stage.invalidate()
+    return new Promise(resolve => requestAnimationFrame(() => resolve({
+      corner: sample(0, 0),
+      center: sample(gl.drawingBufferWidth / 2, gl.drawingBufferHeight / 2),
+    })))
+  })
+  expect(alpha).toEqual({ corner: 0, center: 255 })
 })

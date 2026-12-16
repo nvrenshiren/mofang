@@ -1,21 +1,10 @@
-/**
- * NxN 立方体 —— 实现 Puzzle 接口
- *
- * 同一份代码覆盖 2x2 ~ 7x7. 3x3 也可走这里, 但出于不破现有测试的考虑,
- * 3x3 还保留在 src/domain/cube/ 下, 仅通过 puzzles/cube3/ 包装.
- */
-
 import type {
   ButtonGroup, ButtonSpec, KeyBinding, Puzzle, PuzzleId, PuzzleMeta, SafeParseResult,
 } from '../Puzzle'
-import { applyMove, applyMoves, inverseNxNMove, isSolved, type NxNFaceId, type NxNMove } from './NxNMoves'
+import { applyMove, inverseNxNMove, isSolved, type NxNFaceId, type NxNMove } from './NxNMoves'
 import { solvedState, type NxNState } from './NxNState'
 import { formatNxNMove, formatNxNMoves, parseNxN, safeParseNxN } from './NxNParser'
 import { generateNxNScramble } from './NxNScramble'
-
-const FACE_COLOR: Record<string, string> = {
-  R: '#c41e3a', L: '#f08000', U: '#f5f5f0', D: '#f5c518', F: '#1a9f3a', B: '#1464d6',
-}
 
 /**
  * 按 N 分级键位 (基于 WCA 规则 + 各解法实际需求)
@@ -25,7 +14,7 @@ const FACE_COLOR: Record<string, string> = {
  *   4x4 6x6 (偶数 Reduction):   r u f l d b + 旋转 — 偶数 N 无 dead-middle, 不绑 M/E/S
  *   5x5 7x7 (奇数 Reduction):   r u f l d b + m e s + 旋转 — 有 dead-middle slice
  *
- * 宽层 Rw / 3Rw 通过 WCA 按钮面板或公式输入触发 (Shift/Alt 与 prime/180° 冲突)
+ * 宽层 Rw / 3Rw 可按住数字 2 / 3 加面转键，支持 Shift 和 Alt。
  * 修饰键统一: Shift = prime, Alt = 180°
  */
 function keymapForN(N: number): Record<string, NxNFaceId> {
@@ -72,7 +61,7 @@ export function createNxNCube(N: number): Puzzle<NxNState, NxNMove> {
         const key = amount === 1 ? findKey(f, N) : undefined
         buttons.push(key ? { face: f, amount, label, key } : { face: f, amount, label })
       }
-      groups.push({ label: `${faceName(f)} ${f}`, color: FACE_COLOR[f]!, buttons })
+      groups.push({ label: `${faceName(f)} ${f}`, kind: 'face', depth: 1, buttons })
     }
     // 中层 M/E/S — 仅奇数 N
     if (N % 2 === 1) {
@@ -83,7 +72,7 @@ export function createNxNCube(N: number): Puzzle<NxNState, NxNMove> {
           const key = amount === 1 ? findKey(f, N) : undefined
           buttons.push(key ? { face: f, amount, label, key } : { face: f, amount, label })
         }
-        groups.push({ label: `中层 ${f}`, buttons })
+        groups.push({ label: `中层 ${f}`, kind: 'slice', depth: 1, buttons })
       }
     }
     // wide 层 (depth 2..maxDepth) — 仅 N>=4
@@ -95,7 +84,7 @@ export function createNxNCube(N: number): Puzzle<NxNState, NxNMove> {
             const label = formatNxNMove({ face: f, depth: d, amount })
             buttons.push({ face: f, amount, label })
           }
-          groups.push({ label: `宽层 ${d}${f}w`, buttons })
+          groups.push({ label: `宽层 ${d}${f}w`, kind: 'wide', depth: d, buttons })
         }
       }
     }
@@ -107,7 +96,7 @@ export function createNxNCube(N: number): Puzzle<NxNState, NxNMove> {
         const key = amount === 1 ? findKey(f, N) : undefined
         buttons.push(key ? { face: f, amount, label, key } : { face: f, amount, label })
       }
-      groups.push({ label: `整转 ${f}`, buttons })
+      groups.push({ label: `整转 ${f}`, kind: 'rotation', depth: N, buttons })
     }
     return groups
   }
@@ -132,9 +121,9 @@ export function createNxNCube(N: number): Puzzle<NxNState, NxNMove> {
     apply: (s, m) => applyMove(s, normalizeDepth(N, m)),
     isSolved: (s) => isSolved(s),
     inverseMove: (m) => inverseNxNMove(m),
-    parse: (src) => parseNxN(src).map((m) => normalizeDepth(N, m)),
+    parse: (src) => parseNxN(src, N).map((m) => normalizeDepth(N, m)),
     safeParse: (src): SafeParseResult<NxNMove> => {
-      const r = safeParseNxN(src)
+      const r = safeParseNxN(src, N)
       if (!r.ok) return { ok: false, error: r.error, index: r.index }
       return { ok: true, moves: r.moves.map((m) => normalizeDepth(N, m)) }
     },
@@ -144,11 +133,6 @@ export function createNxNCube(N: number): Puzzle<NxNState, NxNMove> {
     buttonGroups: buttonGroupsImpl,
     keymap: keymapImpl,
   }
-
-  function applyImpl(s: NxNState, ms: readonly NxNMove[]): NxNState {
-    return applyMoves(s, ms.map((m) => normalizeDepth(N, m)))
-  }
-  void applyImpl
 }
 
 /** 把整体旋转 x/y/z 的 depth 标准化为 N (覆盖全部 cubie) */

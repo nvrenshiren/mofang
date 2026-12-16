@@ -8,7 +8,7 @@
  *   - 分组: (R U R' U')3
  *   - 注释 // 与 /* *\/
  *
- * 解析输出: NxNMove[]; 解析时不知道 N (调用方负责裁剪 depth ≤ ⌊N/2⌋)
+ * 传入阶数时同时校验中层和宽层，避免空转或将宽层误当整体旋转。
  */
 
 import type { Amount, NxNFaceId, NxNMove } from './NxNMoves'
@@ -24,7 +24,12 @@ const FACE_LOWERCASE_TO_WIDE: Record<string, NxNFaceId> = {
   r: 'R', l: 'L', u: 'U', d: 'D', f: 'F', b: 'B',
 }
 
+// 公式在每次编辑时解析，先检查展开规模再分配，避免嵌套重复耗尽内存。
+const MAX_MOVES = 4096
+const MAX_NESTING = 32
+
 interface Cursor {
+  order: number | undefined
   src: string
   i: number
 }
@@ -39,7 +44,8 @@ function eatWhitespaceAndComments(c: Cursor): void {
     } else if (ch === '/' && c.src[c.i + 1] === '*') {
       c.i += 2
       while (c.i < c.src.length && !(c.src[c.i] === '*' && c.src[c.i + 1] === '/')) c.i++
-      if (c.i < c.src.length) c.i += 2
+      if (c.i === c.src.length) throw new ParseError('块注释缺少 */', c.i)
+      c.i += 2
     } else {
       break
     }
@@ -151,7 +157,8 @@ function readInteger(c: Cursor): number | null {
   return read > 0 ? n : null
 }
 
-function parseSeq(c: Cursor, stopOnParen: boolean): NxNMove[] {
+function parseSeq(c: Cursor, level: number): NxNMove[] {
+  if (level > MAX_NESTING) throw new ParseError('分组嵌套过深', c.i)
   const out: NxNMove[] = []
   while (true) {
     eatWhitespaceAndComments(c)
@@ -159,42 +166,51 @@ function parseSeq(c: Cursor, stopOnParen: boolean): NxNMove[] {
     const ch = c.src[c.i]!
 
     if (ch === ')') {
-      if (!stopOnParen) throw new ParseError('多余的 )', c.i)
+      if (!level) throw new ParseError('多余的 )', c.i)
       break
     }
 
     if (ch === '(') {
       c.i++
-      const inner = parseSeq(c, true)
+      const inner = parseSeq(c, level + 1)
       eatWhitespaceAndComments(c)
       if (c.src[c.i] !== ')') throw new ParseError('缺少匹配的 )', c.i)
       c.i++
       const reps = readInteger(c) ?? 1
       if (reps < 1 || reps > 999) throw new ParseError(`分组重复次数非法: ${reps}`, c.i)
+      if (out.length + inner.length * reps > MAX_MOVES) throw new ParseError('展开后最多 4096 步', c.i)
       for (let r = 0; r < reps; r++) out.push(...inner)
       continue
     }
 
+    const start = c.i
     const fd = readFaceAndDepth(c)
     if (fd === null) throw new ParseError(`无法识别的字符 "${ch}"`, c.i)
+    if (out.length >= MAX_MOVES) throw new ParseError('展开后最多 4096 步', start)
+    if (c.order && c.order % 2 === 0 && 'MES'.includes(fd.face)) {
+      throw new ParseError('偶数阶没有独立的正中层，可改用面转或宽层', start)
+    }
+    if ('RLUDFB'.includes(fd.face) && (fd.depth < 1 || (c.order && fd.depth >= c.order))) {
+      throw new ParseError('宽层深度必须大于零且小于魔方阶数，整体旋转请用 x、y、z', start)
+    }
     const amount = readSuffix(c)
     out.push({ face: fd.face, depth: fd.depth, amount })
   }
   return out
 }
 
-export function parseNxN(src: string): NxNMove[] {
-  const c: Cursor = { src, i: 0 }
-  return parseSeq(c, false)
+export function parseNxN(src: string, order?: number): NxNMove[] {
+  const c: Cursor = { src, i: 0, order }
+  return parseSeq(c, 0)
 }
 
 export type ParseResult =
   | { ok: true; moves: NxNMove[] }
   | { ok: false; error: string; index: number }
 
-export function safeParseNxN(src: string): ParseResult {
+export function safeParseNxN(src: string, order?: number): ParseResult {
   try {
-    return { ok: true, moves: parseNxN(src) }
+    return { ok: true, moves: parseNxN(src, order) }
   } catch (e) {
     if (e instanceof ParseError) {
       return { ok: false, error: e.message, index: e.index }

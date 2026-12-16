@@ -1,0 +1,17 @@
+{
+  "name": "whzhuke",
+  "version": "2.0.0",
+  "commit": "61fd0d5ea357e0eb92de954eb28b44afd18f597c",
+  "hash": "SHA-256 (UTF-8, LF)",
+  "sources": {
+    "preview/shadcn/tokens.css": "95007338049cf7088b5a51fb4dfb1485a45189b4b952baaa33ce6b0527c3dc5a",
+    "preview/shadcn/LICENSE.md": "1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f",
+    "preview/shadcn/components/ui/button.tsx": "4f2e38d08f80c100ed2e56b60bcaf963dc2e485b931682bc7564092b76842583",
+    "preview/shadcn/components/ui/dialog.tsx": "d934d991166b8e4430110ba88ed5bb342c7f05f672b9f594e3bbd634b585a8d6",
+    "preview/shadcn/components/ui/dropdown-menu.tsx": "9ff78533b39222033a2b59f7401c00c434c00112f9c6ac56a338e2bb76e532e3",
+    "preview/shadcn/components/ui/textarea.tsx": "4132591ee58c86780c9963a3af8e44c8d9153cedadabd846c425d42aa7f42700",
+    "theme/cohesion-theme.json": "d8d6787fcd300d6b81a889d819379b24b4094c66d9c86554ec38b816d0e76348",
+    "theme/create-shadcn-theme.mjs": "d330f277b04b69b3b73eef642641850d7e9915db42c960aeb0b3902f8b1b3bbf",
+    "preview/shadcn.css": "283a93a187b63689550b0767e194dd7f79c65ffa17c6202d00d1ae582173825b"
+  }
+}
