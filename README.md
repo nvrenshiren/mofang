@@ -133,11 +133,13 @@ Cubelab 按阶数随机生成练习用的转动序列。相邻两步不能同面
 ## 构建与预览
 
 ```bash
-npm run build
+npm run build:local
 npm run preview
 ```
 
 构建先运行 `tsc --noEmit`，再由 Vite 输出到 `dist/`。仅检查类型可运行 `npm run typecheck`。部署到子路径时需指定对应的 `base`，例如 `npm run build -- --base=/mofang/`。
+
+构建档案由 `APP_ENV=local|dev|prod` 选择，对应 `npm run build:local`、`npm run build:dev`、`npm run build:prod`。默认 `npm run build` 选择 dev，Vite 构建均生成静态产物。魔方是纯前端项目，无业务 API 地址。
 
 ## 测试
 

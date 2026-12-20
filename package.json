@@ -5,8 +5,12 @@
   "type": "module",
   "description": "Cubelab — 浏览器中的 WCA 记谱法练习场",
   "scripts": {
+    "build:local": "node scripts/run-profile.mjs local build:app",
+    "build:dev": "node scripts/run-profile.mjs dev build:app",
+    "build:prod": "node scripts/run-profile.mjs prod build:app",
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run build:dev --",
+    "build:app": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
