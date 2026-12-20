@@ -2,14 +2,18 @@
 
 # Cubelab · 魔方实验室
 
-Practice on 2×2 through 7×7 cubes with a mouse, touchscreen or keyboard. Run algorithms and track timed solves.
+Practise on 2×2 through 7×7 cubes in your browser. Use a mouse, touchscreen or keyboard, watch an algorithm from two angles and time your solves.
 
 [![CI](https://github.com/nvrenshiren/mofang/actions/workflows/ci.yml/badge.svg)](https://github.com/nvrenshiren/mofang/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 [中文](./README.md) · **English**
 
+**[Try Cubelab online](https://nvrenshiren.github.io/mofang/)** · [Run locally](#quick-start)
+
 </div>
+
+Maintained by **Cubelab Contributors** under the [MIT license](LICENSE). The online app requires WebGL 2 and saves your times in the current browser.
 
 <p align="center">
   <img src="./screenshot.jpg" alt="3×3 training mode with the cube and history on the left and the move panel and algorithm editor on the right" width="900">

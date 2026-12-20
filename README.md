@@ -2,14 +2,18 @@
 
 # Cubelab · 魔方实验室
 
-用鼠标、触屏或键盘练习二至七阶魔方，执行转动公式，记录计时成绩。
+在浏览器里练习二至七阶魔方。用鼠标、触屏或键盘转动魔方，从两个角度观察同一条公式，再用计时挑战记录还原成绩。
 
 [![CI](https://github.com/nvrenshiren/mofang/actions/workflows/ci.yml/badge.svg)](https://github.com/nvrenshiren/mofang/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 **中文** · [English](./README.en.md)
 
+**[打开魔方实验室](https://nvrenshiren.github.io/mofang/)** · [我想在本机运行](#快速开始)
+
 </div>
+
+由 **Cubelab Contributors** 维护，采用 [MIT 许可](LICENSE)。在线练习需要支持 WebGL 2 的浏览器，计时成绩保存在当前浏览器中。
 
 <p align="center">
   <img src="./screenshot.jpg" alt="三阶训练模式，左侧是魔方和操作记录，右侧是转动面板和公式输入框" width="900">
