@@ -1,0 +1,27 @@
+{
+  "name": "@whzhuke/antd",
+  "version": "1.0.0",
+  "main": "src/index.ts",
+  "module": "src/index.ts",
+  "typings": "src/index.ts",
+  "sideEffects": false,
+  "type": "module",
+  "scripts": {},
+  "dependencies": {
+    "@ant-design/icons": "^6.3.4",
+    "@whzhuke/common": "workspace:*",
+    "@whzhuke/interface": "workspace:*",
+    "@whzhuke/mobx": "workspace:*",
+    "@whzhuke/usehook": "workspace:*",
+    "antd": "6.6.8",
+    "cropperjs": "^1",
+    "dayjs": "^1",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^7"
+  }
+}

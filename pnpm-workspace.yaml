@@ -1,0 +1,30 @@
+packages:
+  - packages/*
+  - service
+  - admin
+  - web
+allowBuilds:
+  # @alicloud/openapi-core postinstall 仅为版本选择脚本,运行时无需构建,显式禁 build
+  '@alicloud/openapi-core': false
+  # argon2 为 native 模块,需编译(密码哈希)
+  argon2: true
+  '@parcel/watcher': true
+  '@prisma/engines': true
+  '@swc/core': true
+  '@tarojs/binding': true
+  '@tarojs/cli': true
+  # better-sqlite3 已从依赖移除;prisma 可选 peer 残留解析需 CI=true 全量重装后消失,此处显式禁 build
+  better-sqlite3: false
+  core-js: false
+  core-js-pure: false
+  es5-ext: false
+  esbuild: true
+  prisma: true
+# mobx-react-lite@4 的 useObserver 运行时 import "use-sync-external-store/shim"，
+# 但其 package.json 漏声明该依赖（幽灵依赖）。此前靠其它包（如 antd→rc-util）
+# 意外 hoist 提供，一旦依赖树变动即断裂（Rolldown/Vite 报无法解析）。
+# 用 packageExtensions 直接修正上游声明，全局生效、不污染业务包。
+packageExtensions:
+  mobx-react-lite:
+    dependencies:
+      use-sync-external-store: ^1.2.0

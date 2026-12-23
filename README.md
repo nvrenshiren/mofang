@@ -21,16 +21,16 @@
 
 ## 快速开始
 
-使用支持 **WebGL 2** 的浏览器。开发环境使用 npm。根据锁文件中的 Vite 版本，Node.js 可选 20.19.0 起的 20.x，或 22.12.0 及以上版本。
+使用支持 **WebGL 2** 的浏览器。开发环境使用 Node.js 24+ 和 pnpm 11.6。
 
 在仓库根目录运行以下命令。
 
 ```bash
-npm ci
-npm run dev
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-打开终端显示的地址。默认地址为 [http://localhost:5173](http://localhost:5173)，端口占用时 Vite 会另选端口。
+`pnpm dev` 单独启动[练习页](http://127.0.0.1:4179)。无需服务端的静态练习设 `WEB_ACCOUNT=false`。要在设置里使用逐科账号，请按[工程约定](docs/architecture/README.md)配置和初始化独立服务，再从根目录运行 `pnpm start:local`。
 
 首次打开默认为三阶训练模式。试着将正面最右一列向上拖动，再点「撤销」。也可以在「公式输入」中粘贴 `(R U R' U')6`，点「执行公式」观看 24 步后魔方回到执行前的局面。
 
@@ -116,48 +116,60 @@ Cubelab 按阶数随机生成练习用的转动序列。相邻两步不能同面
 
 ## 工程结构
 
-项目使用 React 19、严格模式 TypeScript、Vite 7、Tailwind CSS 4 和 Three.js。版本范围见 [package.json](package.json)，具体版本见 [package-lock.json](package-lock.json)。
+项目使用 React 19、严格模式 TypeScript、Vite 7、Tailwind CSS 4 和 Three.js。版本范围见 [package.json](web/package.json)，具体版本见 [pnpm-lock.yaml](pnpm-lock.yaml)。
 
 | 入口 | 职责 |
 | --- | --- |
-| [main.tsx](src/main.tsx) · [练习页](src/pages/practice/index.tsx) | 挂载应用，组织舞台、转动与公式面板、历史和成绩 |
-| [共享组件](src/components/) · [主题接入](design-system/README.md) | 设置、快捷键、Radix 弹窗和逐科主题映射 |
-| [输入](src/input/) · [动作总线](src/input/ActionBus.ts) | 将键盘、手势和界面动作交给应用处理 |
-| [StoreProvider](src/store/StoreProvider.tsx) · [会话](src/store/session.ts) · [AppStore](src/store/AppStore.ts) | 通过 `useSyncExternalStore` 订阅快照，管理状态、队列、历史、偏好和[音效](src/audio/Sfx.ts) |
-| [谜题接口](src/domain/puzzles/Puzzle.ts) · [领域逻辑](src/domain/) | 处理转动、解析、打乱、还原判断和历史栈，独立于 DOM 和 Three.js |
-| [渲染器接口](src/render/PuzzleRenderer.ts) · [舞台](src/render/Stage.ts) | 主视角和反向视角共用场景与 WebGL 上下文，按需绘制 |
-| [挑战控制器](src/challenge/ChallengeController.ts) · [成绩](src/challenge/Times.ts) | 控制观察、计时和完成状态，计算及保存成绩 |
+| [main.tsx](web/src/main.tsx) · [练习页](web/src/pages/practice/index.tsx) | 挂载应用，组织舞台、转动与公式面板、历史和成绩 |
+| [共享组件](web/src/components/) · [主题接入](web/design-system/README.md) | 设置、快捷键、Radix 弹窗和逐科主题映射 |
+| [输入](web/src/input/) · [动作总线](web/src/input/ActionBus.ts) | 将键盘、手势和界面动作交给应用处理 |
+| [StoreProvider](web/src/store/StoreProvider.tsx) · [会话](web/src/store/session.ts) · [AppStore](web/src/store/AppStore.ts) | 通过 `useSyncExternalStore` 订阅快照，管理状态、队列、历史、偏好和[音效](web/src/audio/Sfx.ts) |
+| [谜题接口](web/src/domain/puzzles/Puzzle.ts) · [领域逻辑](web/src/domain/) | 处理转动、解析、打乱、还原判断和历史栈，独立于 DOM 和 Three.js |
+| [渲染器接口](web/src/render/PuzzleRenderer.ts) · [舞台](web/src/render/Stage.ts) | 主视角和反向视角共用场景与 WebGL 上下文，按需绘制 |
+| [挑战控制器](web/src/challenge/ChallengeController.ts) · [成绩](web/src/challenge/Times.ts) | 控制观察、计时和完成状态，计算及保存成绩 |
 
 拖动时渲染器先预览转角，松手确认后才向 `ActionBus` 提交动作。公式通过一个动作提交，各步分别加入渲染队列和历史记录。渲染器完成转动时通知 `AppStore` 更新逻辑状态。会话据此检测挑战是否完成，并在完成时写入成绩。
 
 ## 构建与预览
 
 ```bash
-npm run build:local
-npm run preview
+pnpm db:generate
+pnpm typecheck
+pnpm build:local
+pnpm preview
 ```
 
-构建先运行 `tsc --noEmit`，再由 Vite 输出到 `dist/`。仅检查类型可运行 `npm run typecheck`。部署到子路径时需指定对应的 `base`，例如 `npm run build -- --base=/mofang/`。
+根目录的 `pnpm build:local` 构建 Web、后台及服务端。`pnpm preview` 仅重建和预览 Web，浏览器直接访问已配置的 API。
 
-构建档案由 `APP_ENV=local|dev|prod` 选择，对应 `npm run build:local`、`npm run build:dev`、`npm run build:prod`。默认 `npm run build` 选择 dev，Vite 构建均生成静态产物。魔方是纯前端项目，无业务 API 地址。
+`pnpm build:pages` 使用生产构建，固定 `WEB_ACCOUNT=false` 和子路径 `/mofang/`。它只重建 `out/pages/`，不覆盖本地预览的 `web/dist/`。
+
+`APP_ENV=local|dev|prod` 对应 `pnpm build:local`、`pnpm build:dev`、`pnpm build:prod`。`pnpm build` 默认选择 dev。
 
 ## 测试
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm test` | 运行 Vitest 单元测试 |
-| `npm run test:watch` | 开发时监听变更 |
-| `npm run test:coverage` | 检查覆盖率门槛，并生成终端摘要和 `coverage/` 下的 HTML 报告 |
-| `npm run test:e2e` | 运行 Chromium 浏览器测试，首次运行前执行 `npx playwright install chromium` |
+| `pnpm test` | 运行 Web 和服务端测试 |
+| `pnpm test:watch` | 开发时监听变更 |
+| `pnpm test:coverage` | 检查 Web 覆盖率门槛，并生成终端摘要和 `web/coverage/` 下的 HTML 报告 |
+| `pnpm test:e2e` | 运行 Chromium 浏览器测试，首次运行前执行 `pnpm exec playwright install chromium` |
 
-[Playwright](playwright.config.ts) 会启动或复用 `http://localhost:5188` 的开发服务器，仅在失败时保存截图到 `test-results/`。运行前请确认该端口未被其他项目占用。
+[Playwright](playwright.config.ts) 独占 `127.0.0.1:5189`，默认启动开发服务器。验证 Pages 时先执行 `pnpm build:pages`，再执行 `PLAYWRIGHT_PAGES=1 pnpm test:e2e`。PowerShell 可用 `$env:PLAYWRIGHT_PAGES = '1'`，测试后用 `Remove-Item Env:PLAYWRIGHT_PAGES` 恢复默认。测试直接预览已构建的目录，失败截图保存在 `test-results/`。
 
-[CI](.github/workflows/ci.yml) 对指向 `master` 或 `main` 的推送和拉取请求运行单元测试与构建，也支持手动触发。覆盖率和浏览器测试需单独运行。只有推送到 `master` 并通过构建后，工作流才会按仓库名设置子路径，重新构建并部署到 GitHub Pages。
+### GitHub Actions 与 Pages
+
+[CI](.github/workflows/ci.yml) 在分支推送、目标为 `master` 的 PR 和手动运行时检查类型、Web 覆盖率、服务端测试及三端生产构建。Chromium 在 `/mofang/` 验证静态站，包括手势、布局、旧成绩和账号隔离。真实授权联调需另用[隔离环境](docs/architecture/README.md)。
+
+只有 `nvrenshiren/mofang` 的 `master` 推送通过全部检查后，才上传 `out/pages/` 并由 `github-pages` 环境发布同一份产物。PR、其他分支和手动运行均只检查。分支、验收与回退步骤见[贡献指南](CONTRIBUTING.md#反馈与提交流程)。
 
 ## 贡献与许可
 
-开发流程和谜题扩展见[贡献指南](CONTRIBUTING.md)。项目采用 [MIT 许可](LICENSE)。shadcn/ui 组件的许可和逐科主题来源分别见[组件许可](design-system/LICENSE.md)和[主题接入说明](design-system/README.md)。
+开发流程和谜题扩展见[贡献指南](CONTRIBUTING.md)。项目采用 [MIT 许可](LICENSE)。shadcn/ui 组件的许可和逐科主题来源分别见[组件许可](web/design-system/LICENSE.md)和[主题接入说明](web/design-system/README.md)。
 
 ## 参考
 
 [Three.js](https://threejs.org) · [WCA 记谱规则](https://www.worldcubeassociation.org/regulations/) · [Speedsolving Wiki](https://www.speedsolving.com/wiki/) · [csTimer](https://cstimer.net)
+
+## 基版与开发约定
+
+工程采用 `zhuke-base v1.0.0`。参见[模块、环境与回归](docs/architecture/README.md)。

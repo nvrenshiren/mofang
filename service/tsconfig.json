@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "moduleResolution": "bundler",
+    "paths": {
+      "@whzhuke/*": ["./../packages/*"],
+      "@service/enum": ["./prisma/sql.enum.ts"]
+    }
+  },
+  "include": ["./src/**/*", "./tests/**/*", "./prisma/**/*", "./prisma.config.ts", "../scripts/check-env.ts"]
+}

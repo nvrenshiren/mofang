@@ -2,7 +2,7 @@ import { test, expect } from 'playwright/test'
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
-  await page.goto('/')
+  await page.goto('./')
   await expect(page.locator('canvas')).toBeVisible()
 })
 

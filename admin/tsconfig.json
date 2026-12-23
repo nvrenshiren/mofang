@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "moduleResolution": "bundler",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@whzhuke/*": ["./../packages/*"],
+      "@service/enum": ["./../service/prisma/sql.enum.ts"]
+    }
+  },
+  "include": ["./src/**/*", "./viteConfig/*", "../service/src/modules/**/*.params.ts", "../service/prisma/sql.enum.ts"]
+}

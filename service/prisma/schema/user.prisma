@@ -1,0 +1,19 @@
+/// 只保存用户中心身份映射和本产品角色，不保存登录凭证。
+model User {
+  id       String   @id @default(uuid())
+  issuer   String
+  sub      String
+  nickname String?
+  avatar   String?
+  rule     Rule     @default(VISITOUR)
+  ctime    DateTime @default(now())
+  utime    DateTime @updatedAt
+
+  @@unique([issuer, sub])
+}
+
+enum Rule {
+  SUPER // 超级管理员
+  VISITOUR // 访客
+  MANAGER // 管理员
+}

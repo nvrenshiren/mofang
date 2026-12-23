@@ -1,0 +1,18 @@
+/// 权限配置(角色 → 菜单/操作权限)
+model Rule_Config {
+  /// 角色
+  rule Rule
+  /// 权限数据(菜单 ID 或操作路径 rawPath)
+  data String
+  /// 权限类型
+  type PermissionType
+
+  /// 唯一索引 - 角色+类型+数据
+  @@unique([rule, type, data], name: "rule_type_data")
+}
+
+/// 权限类型
+enum PermissionType {
+  MENU // 菜单权限
+  ACTION // 操作权限
+}

@@ -21,16 +21,16 @@ Maintained by **Cubelab Contributors** under the [MIT license](LICENSE). The onl
 
 ## Quick start
 
-Use a browser with **WebGL 2**. For development, use npm and a Node.js version supported by the Vite release in the lockfile. Use Node.js 20.x from 20.19.0 onward, or 22.12.0 or later.
+Use a browser with **WebGL 2**. Use Node.js 24+ and pnpm 11.6.
 
 Run these commands from the repository root.
 
 ```bash
-npm ci
-npm run dev
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-Open the URL printed in the terminal. Vite defaults to [http://localhost:5173](http://localhost:5173) and picks another port if necessary.
+`pnpm dev` runs the [practice site](http://127.0.0.1:4179) alone. For static practice, set `WEB_ACCOUNT=false`. To enable account access in Settings, [configure the API and admin app](docs/architecture/README.md) and use `pnpm start:local`.
 
 The interface is in Chinese. On your first visit, Cubelab opens a 3×3 in training mode. Drag the rightmost column of the front face upward, then click **撤销** (Undo). Or paste `(R U R' U')6` into **公式输入** and click **执行公式** to watch the cube return to its starting position after 24 moves.
 
@@ -116,45 +116,53 @@ Results are grouped by size. You can apply `+2` or `DNF`, delete one result or c
 
 ## Architecture
 
-Cubelab uses React 19, strict TypeScript, Vite 7, Tailwind CSS 4 and Three.js. See [package.json](package.json) for version ranges and [package-lock.json](package-lock.json) for resolved versions.
+Cubelab uses React 19, strict TypeScript, Vite 7, Tailwind CSS 4 and Three.js. See [package.json](web/package.json) for version ranges and [pnpm-lock.yaml](pnpm-lock.yaml) for resolved versions.
 
 | Entry point | Responsibility |
 | --- | --- |
-| [main.tsx](src/main.tsx) · [Practice page](src/pages/practice/index.tsx) | Mount the app and compose the stage, move panel, editor, history and results |
-| [Shared components](src/components/) · [Theme integration](design-system/README.md) | Settings, shortcuts, Radix dialogs and whzhuke theme mapping |
-| [Input](src/input/) · [ActionBus](src/input/ActionBus.ts) | Route keyboard, gesture and UI actions |
-| [StoreProvider](src/store/StoreProvider.tsx) · [Session](src/store/session.ts) · [AppStore](src/store/AppStore.ts) | Subscribe to snapshots with `useSyncExternalStore` and coordinate state, queued moves, history, preferences and [sound](src/audio/Sfx.ts) |
-| [Puzzle interface](src/domain/puzzles/Puzzle.ts) · [Domain](src/domain/) | Moves, parsing, scrambles, solved checks and history, independent of the DOM and Three.js |
-| [Renderer interface](src/render/PuzzleRenderer.ts) · [Stage](src/render/Stage.ts) | Render the main and rear views on demand using one scene and WebGL context |
-| [Challenge controller](src/challenge/ChallengeController.ts) · [Results](src/challenge/Times.ts) | Manage inspection, timing, completion, statistics and result storage |
+| [main.tsx](web/src/main.tsx) · [Practice page](web/src/pages/practice/index.tsx) | Mount the app and compose the stage, move panel, editor, history and results |
+| [Shared components](web/src/components/) · [Theme integration](web/design-system/README.md) | Settings, shortcuts, Radix dialogs and whzhuke theme mapping |
+| [Input](web/src/input/) · [ActionBus](web/src/input/ActionBus.ts) | Route keyboard, gesture and UI actions |
+| [StoreProvider](web/src/store/StoreProvider.tsx) · [Session](web/src/store/session.ts) · [AppStore](web/src/store/AppStore.ts) | Subscribe to snapshots with `useSyncExternalStore` and coordinate state, queued moves, history, preferences and [sound](web/src/audio/Sfx.ts) |
+| [Puzzle interface](web/src/domain/puzzles/Puzzle.ts) · [Domain](web/src/domain/) | Moves, parsing, scrambles, solved checks and history, independent of the DOM and Three.js |
+| [Renderer interface](web/src/render/PuzzleRenderer.ts) · [Stage](web/src/render/Stage.ts) | Render the main and rear views on demand using one scene and WebGL context |
+| [Challenge controller](web/src/challenge/ChallengeController.ts) · [Results](web/src/challenge/Times.ts) | Manage inspection, timing, completion, statistics and result storage |
 
 The renderer previews a drag before release commits a turn through `ActionBus`. The editor submits an algorithm as one action. `AppStore` records the individual moves in the history and queues them for rendering. When a turn completes, the renderer notifies `AppStore` to update the logical state. The session checks for a completed challenge and saves the result.
 
 ## Build and preview
 
 ```bash
-npm run build
-npm run preview
+pnpm db:generate
+pnpm typecheck
+pnpm build:local
+pnpm preview
 ```
 
-The build runs `tsc --noEmit` and then writes the Vite bundle to `dist/`. Run `npm run typecheck` for type checking alone. Set the base path when deploying under a subdirectory, for example `npm run build -- --base=/mofang/`.
+The root build includes Web, admin and the API. `pnpm preview` rebuilds only Web and connects directly to the configured API.
+
+`pnpm build:pages` builds the standalone site for `/mofang/` with `WEB_ACCOUNT=false` in production mode. It replaces only `out/pages/` and leaves the local preview in `web/dist/` intact.
 
 ## Testing
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Run the Vitest unit suite |
-| `npm run test:watch` | Rerun tests on changes |
-| `npm run test:coverage` | Check coverage thresholds and produce a terminal summary and HTML report under `coverage/` |
-| `npm run test:e2e` | Run Chromium tests. Install the browser first with `npx playwright install chromium` |
+| `pnpm test` | Run the Web and service tests |
+| `pnpm test:watch` | Rerun tests on changes |
+| `pnpm test:coverage` | Check Web coverage thresholds and produce a terminal summary and HTML report under `web/coverage/` |
+| `pnpm test:e2e` | Run Chromium tests. Install the browser first with `pnpm exec playwright install chromium` |
 
-[Playwright](playwright.config.ts) starts or reuses a development server at `http://localhost:5188`. Make sure the port is free or serving this project. Only failed tests produce screenshots in `test-results/`.
+[Playwright](playwright.config.ts) requires a free port at `127.0.0.1:5189`. It starts the dev server by default. To preview the built site, run `pnpm build:pages` followed by `PLAYWRIGHT_PAGES=1 pnpm test:e2e`. In PowerShell, set `$env:PLAYWRIGHT_PAGES = '1'` before the test and run `Remove-Item Env:PLAYWRIGHT_PAGES` afterward. Failure screenshots are stored in `test-results/`.
 
-[CI](.github/workflows/ci.yml) runs unit tests and the build on pushes and pull requests targeting `master` or `main`, and on manual dispatch. Run coverage and browser tests separately. Only a successful push build on `master` triggers a second build with the repository name as the base path and a deployment to GitHub Pages.
+### GitHub Actions and Pages
+
+[CI](.github/workflows/ci.yml) runs on branch pushes, pull requests targeting `master` and manual dispatch. It checks types, Web coverage, service tests and production builds for Web, admin and service. Chromium tests the static site under `/mofang/`, including gestures, layout, existing results and account isolation. Live sign-in testing requires a separate [isolated environment](docs/architecture/README.md).
+
+Only a successful push to `master` in `nvrenshiren/mofang` uploads `out/pages/` and deploys that same artifact through the `github-pages` environment. PRs, other branches and manual runs only validate. See the [contribution guide](CONTRIBUTING.md#issues-and-pull-requests) for branches, verification and rollback.
 
 ## Contributing and license
 
-See the [contribution guide](CONTRIBUTING.md#contributing-english) for development and puzzle extensions. Cubelab uses the [MIT license](LICENSE). See the [component license](design-system/LICENSE.md) for shadcn/ui and the [theme notes](design-system/README.md) for whzhuke sources.
+See the [contribution guide](CONTRIBUTING.md#contributing-english) for development and puzzle extensions. Cubelab uses the [MIT license](LICENSE). See the [component license](web/design-system/LICENSE.md) for shadcn/ui and the [theme notes](web/design-system/README.md) for whzhuke sources.
 
 ## References
 

@@ -1,0 +1,16 @@
+{
+  "name": "@whzhuke/interface",
+  "version": "1.0.0",
+  "main": "src/index.ts",
+  "module": "src/index.ts",
+  "typings": "src/index.ts",
+  "sideEffects": false,
+  "type": "module",
+  "scripts": {},
+  "dependencies": {
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "typescript": "^7"
+  }
+}

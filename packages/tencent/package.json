@@ -1,0 +1,20 @@
+{
+  "name": "@whzhuke/tencent",
+  "version": "1.0.0",
+  "main": "src/index.ts",
+  "module": "src/index.ts",
+  "typings": "src/index.ts",
+  "sideEffects": false,
+  "type": "module",
+  "scripts": {},
+  "dependencies": {
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "tmap-gl-types": "latest",
+    "typescript": "^7"
+  }
+}

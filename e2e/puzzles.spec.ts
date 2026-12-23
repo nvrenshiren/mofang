@@ -1,6 +1,6 @@
 import { test, expect, type Page } from 'playwright/test'
-import type { Stage } from '../src/render/Stage'
-import { PUZZLES } from '../src/domain/puzzles/registry'
+import type { Stage } from '../web/src/render/Stage'
+import { PUZZLES } from '../web/src/domain/puzzles/registry'
 
 type GameWindow = Window & { cubelab: { stage: Stage } }
 
@@ -20,7 +20,7 @@ test('在同一舞台切换各阶，打乱后可重置', async ({ page }) => {
   page.on('console', message => {
     if (message.type() === 'error') errors.push(message.text())
   })
-  await page.goto('/')
+  await page.goto('./')
   await waitForScene(page)
   const selector = page.getByLabel('魔方阶数')
   for (const puzzle of PUZZLES) {
@@ -40,7 +40,7 @@ test('在同一舞台切换各阶，打乱后可重置', async ({ page }) => {
 })
 
 test('WebGL 上下文恢复后保留透明舞台和可见的魔方', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('./')
   await waitForScene(page)
   await page.evaluate(async () => {
     const { stage } = (window as unknown as GameWindow).cubelab

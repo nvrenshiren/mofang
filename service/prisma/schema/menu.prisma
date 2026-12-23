@@ -1,0 +1,30 @@
+/// 菜单
+model Menu {
+  /// 菜单ID
+  id       String   @id @default(uuid())
+  /// 菜单标题
+  title    String
+  /// 菜单类型
+  type     MenuType @default(ROUTE)
+  /// 父级ID
+  parentId String
+  /// 菜单图标
+  icon     String?
+  /// 菜单链接
+  link     String?
+  /// 排序
+  sort     Int      @default(0)
+  /// 创建时间
+  ctime    DateTime @default(now())
+  /// 更新时间
+  utime    DateTime @updatedAt
+
+  /// 唯一索引 - 菜单标题+类型+父级ID
+  @@unique([title, type, parentId], name: "title_type_parentId")
+}
+
+/// 菜单类型
+enum MenuType {
+  ROUTE // 路由菜单
+  LINK // 链接菜单
+}

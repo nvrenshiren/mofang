@@ -1,0 +1,28 @@
+{
+  "name": "@whzhuke/components",
+  "version": "1.0.0",
+  "main": "src/index.ts",
+  "module": "src/index.ts",
+  "typings": "src/index.ts",
+  "sideEffects": false,
+  "type": "module",
+  "scripts": {},
+  "dependencies": {
+    "lodash-es": "^4",
+    "react": "^19",
+    "react-dom": "^19",
+    "react-router": "^7",
+    "react-router-dom": "^7",
+    "react-transition-group": "^4",
+    "@whzhuke/common": "workspace:*",
+    "@whzhuke/usehook": "workspace:*",
+    "@wangeditor/editor": "^5",
+    "@wangeditor/core": "^1"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/lodash-es": "^4",
+    "typescript": "^7"
+  }
+}

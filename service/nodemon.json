@@ -1,0 +1,14 @@
+{
+  "verbose": true,
+  "restartable": "rs",
+  "watch": ["src"],
+  "ext": "js,ts,json,mjs",
+  "ignore": ["*.test", "cache/**/*", "upload/**/*"],
+  "execMap": {
+    "ts": "tsx"
+  },
+  "killDelay": 2000,
+  "env": {
+    "NODE_OPTIONS": "--require ./scripts/fix-generator-function.cjs"
+  }
+}

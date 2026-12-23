@@ -1,6 +1,6 @@
 import { expect, test, type Page } from 'playwright/test'
-import type { Stage } from '../src/render/Stage'
-import type { AppStore } from '../src/store/AppStore'
+import type { Stage } from '../web/src/render/Stage'
+import type { AppStore } from '../web/src/store/AppStore'
 
 type GameWindow = Window & { cubelab: { stage: Stage; store: AppStore } }
 
@@ -32,7 +32,7 @@ async function touch(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+  await page.goto('./')
   await page.waitForFunction(() => {
     const stage = (window as unknown as GameWindow).cubelab?.stage
     return stage?.container.style.getPropertyValue('--turn-zone') && stage.renderer.info.render.calls > 0

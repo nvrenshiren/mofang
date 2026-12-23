@@ -1,0 +1,17 @@
+generator client {
+  provider      = "prisma-client"
+  binaryTargets = ["native"]
+  // 相对 schema 目录(prisma/schema/),客户端仍产出到 prisma/generated,与全部 import 路径一致
+  output        = "../generated"
+  engineType    = "client"
+  previewFeatures = ["partialIndexes"]
+}
+
+generator json {
+  provider = "prisma-json-types-generator"
+}
+
+datasource db {
+  /// 数据库名称
+  provider = "postgresql"
+}

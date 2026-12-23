@@ -1,0 +1,28 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "@whzhuke/*": [
+        "./../packages/*"
+      ],
+      "@service/enum": [
+        "./../service/prisma/sql.enum.ts"
+      ]
+    },
+    "types": [
+      "vite/client",
+      "node"
+    ],
+    "target": "ES2022"
+  },
+  "include": [
+    "./src/**/*",
+    "../service/src/modules/**/*.params.ts",
+    "../service/prisma/sql.enum.ts"
+  ]
+}

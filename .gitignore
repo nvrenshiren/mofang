@@ -1,10 +1,105 @@
 node_modules
-dist
 .vite
-*.log
-.DS_Store
 test-results
 playwright-report
 e2e/screenshots
 coverage
 docs
+!/docs/
+/docs/*
+!/docs/architecture/
+# Dependencies
+**/node_modules/**/**
+
+# Build outputs
+dist
+dist-ssr
+dist-electron
+release
+build
+
+# Cache directories
+.cache
+.tsbuildinfo
+.swc
+.ssr
+
+# Backup files
+backup
+
+# IDE
+.vscode
+.idea
+*.sw?
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+.DS_Store
+Thumbs.db
+
+# Task management
+tasks/*.db
+tasks/*.db-shm
+tasks/*.db-wal
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Project specific
+!service/env/.gitkeep
+service/upload/*
+!service/upload/.gitkeep
+**/service/prisma/generated/**/**
+
+# Platform specific
+**/user_data/**
+**/run/**
+**/browser/**
+**/.gradle/**
+
+.flutter-plugins-dependencies
+**/.dart_tool/**
+.pw-tmp
+
+# SQLite WAL sidecars
+*.db-wal
+*.db-shm
+
+# html.jso
+*.html.artifact.json
+**/.od-skills/**
+
+# RSA 密钥(私钥不入仓,测试/开发环境自行生成)
+service/keys/
+
+# MCP 用户级配置(不进库,本地工具配置)
+.mcp.json
+
+# Git 仅同步各端公开配置和凭据占位项，真实凭据由各环境单独提供。
+service/cache/systemConfig.cache.data
+app/config/dart-defines.local.json
+app/android/key.properties
+app/android/**/*.jks
+app/android/**/*.keystore
+app/ios/**/*.p12
+app/ios/**/*.p8
+app/ios/**/*.mobileprovision
+app/ios/**/*.keychain-db
+
+# Local UI verification captures
+.impeccable/review/
+
+.env
+.env.*
+!.env.example
+!.env.*.example
+/service/env/*.env
+/out/
+/service/prisma/generated/

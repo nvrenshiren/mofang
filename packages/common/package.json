@@ -1,0 +1,25 @@
+{
+  "name": "@whzhuke/common",
+  "version": "1.0.0",
+  "main": "src/index.ts",
+  "module": "src/index.ts",
+  "typings": "src/index.ts",
+  "type": "module",
+  "sideEffects": false,
+  "scripts": {},
+  "dependencies": {
+    "@noble/hashes": "^2.4.0",
+    "@whzhuke/interface": "workspace:*",
+    "axios": "^1",
+    "eventemitter3": "^5",
+    "jszip": "^3",
+    "qs": "^6",
+    "spark-md5": "^3",
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "@types/spark-md5": "^3",
+    "@types/three": "^0.169.0",
+    "typescript": "^7"
+  }
+}

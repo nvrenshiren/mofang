@@ -2,84 +2,93 @@ name: CI
 
 on:
   push:
-    branches: [master, main]
+    branches: ['**']
   pull_request:
-    branches: [master, main]
+    branches: [master]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# Keep a running master release alive. Manual checks cannot cancel a release.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/master' }}
 
 jobs:
   build-and-test:
-    name: Build & Unit Tests
+    name: Build and test
+    if: github.event_name != 'push' || !github.event.deleted
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-
+    timeout-minutes: 25
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '20.19.0'
-          cache: 'npm'
+          persist-credentials: false
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Unit tests
-        run: npm test
-
-      - name: Type check and build (production)
-        run: npm run build
-
-      - name: Upload dist artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          name: dist
-          path: dist
-          retention-days: 14
+          node-version: '24'
+          package-manager-cache: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm typecheck
+      - run: pnpm test:coverage
+      - run: pnpm --filter service test
+
+      - name: Build Web with account support, admin and service
+        env:
+          API_BASE_URL: https://api.example.org
+          ACCOUNT_WEB_URL: https://web.example.org
+          ADMIN_WEB_URL: https://admin.example.org
+          PUBLIC_BASE_URL: https://api.example.org
+          CDN_BASE_URL: https://cdn.example.org
+          WEB_ACCOUNT: 'true'
+        run: pnpm build:prod
+
+      - name: Build standalone Pages site
+        run: pnpm build:pages
+
+      - name: Check public files
+        run: |
+          test -s out/pages/index.html
+          unexpected=$(find out/pages \( -type l -o -type f ! \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.svg' \) \) -print)
+          if [[ -n "$unexpected" ]]; then
+            printf 'Unexpected Pages files:\n%s\n' "$unexpected"
+            exit 1
+          fi
+
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Test the Pages artifact in Chromium
+        env:
+          PLAYWRIGHT_PAGES: '1'
+        run: pnpm test:e2e
+
+      - name: Upload the tested site
+        if: github.repository == 'nvrenshiren/mofang' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: out/pages
+          retention-days: 1
 
   deploy-pages:
     name: Deploy to GitHub Pages
-    needs: [build-and-test]
-    if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+    needs: build-and-test
+    if: github.repository == 'nvrenshiren/mofang' && github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20.19.0'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build for GitHub Pages
-        # Pages 子路径 https://<user>.github.io/<repo>/ 需要正确的 base
-        run: npm run build -- --base=/${{ github.event.repository.name }}/
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./dist
-
-      - name: Deploy to GitHub Pages
+      - name: Deploy the tested site
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
